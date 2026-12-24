@@ -1,0 +1,29 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Funding Choices mock</title>
+<style>.fc-dialog-overlay{position:fixed;inset:0;background:#0006}.fc-dialog{position:fixed;top:40px;left:40px;width:560px;max-height:500px;overflow:auto;background:#fff}
+.sw{position:relative;display:inline-block;width:40px;height:20px}.sw input{opacity:0;width:0;height:0}</style>
+<div id="slot"></div>
+<script>
+const S={c:{1:false,2:false},li:{2:true,7:true},vli:{1:true,2:true,3:true}};
+window.saved=false;window.accepted=false;window.trail=[];
+const root=document.createElement('div');root.className='fc-consent-root';
+const t=(g,k,cls)=>`<label class="sw"><input type="checkbox" class="${cls}" data-g="${g}" data-k="${k}" ${S[g][k]?'checked':''}><span></span></label>`;
+function show(v){
+ window.trail.push(v);
+ let h='';
+ if(v==='first') h=`<h1>asks for your consent to use your personal data</h1>
+  <div role="button" tabindex="0" aria-expanded="false" onclick="window.trail.push('learn-more')">Learn more</div>
+  <p>shared with 32 partners. <a href="#" onclick="info()">List of partners.</a> legitimate interest</p>
+  <div class="fc-data-preferences" style="display:none">${t('li',2,'fc-preference-legitimate-interest')}${t('li',7,'fc-preference-legitimate-interest')}<button onclick="window.trail.push('hidden-save')">Confirm choices</button></div>
+  <button onclick="show('opts')"><p>Manage options</p></button><button onclick="window.accepted=true"><p>Consent</p></button>`;
+ if(v==='opts') h=`<h1>Manage your data</h1><button onclick="window.accepted=true">Accept all</button>
+  ${t('c',1,'fc-preference-consent')}${t('c',2,'fc-preference-consent')}${t('li',2,'fc-preference-legitimate-interest')}${t('li',7,'fc-preference-legitimate-interest')}
+  <button onclick="info()">View our partners</button><button onclick="show('vendors')">Vendor preferences</button><button onclick="save()">Confirm choices</button>`;
+ if(v==='vendors') h=`<h1>Confirm our vendors</h1><button aria-label="Back" onclick="show('opts')">Back</button>
+  ${[1,2,3].map(i=>t('vli',i,'fc-preference-legitimate-interest')).join('')}<button onclick="save()">Confirm choices</button>`;
+ root.innerHTML=`<div class="fc-dialog-overlay"></div><div class="fc-dialog" role="dialog" aria-modal="true">${h}</div>`;
+}
+root.addEventListener('change',e=>{const d=e.target.dataset;S[d.g][d.k]=e.target.checked});
+function info(){window.trail.push('info-popup');const p=document.createElement('div');p.innerHTML='What third party vendors can access my data? <button>Close</button>';root.querySelector('.fc-dialog').appendChild(p);p.querySelector('button').onclick=()=>{window.trail.push('closed');p.remove()}}
+function save(){window.saved=true;root.remove()}
+setTimeout(()=>{show('first');document.body.appendChild(root)},1500);
+</script>

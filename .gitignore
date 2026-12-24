@@ -1,0 +1,5 @@
+*.zip
+*.xpi
+__pycache__/
+web-ext-artifacts/
+.amo-upload-uuid

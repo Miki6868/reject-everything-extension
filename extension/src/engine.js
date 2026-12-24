@@ -1,0 +1,301 @@
+/* Consent engine. Pure DOM logic: no extension APIs, so it can be tested on its own.
+ * Order of work: open settings -> object / switch off -> legitimate interest and
+ * vendor views -> save. It never clicks anything that accepts. */
+(function () {
+  'use strict';
+
+  // Containers used by common consent platforms.
+  const KNOWN = [
+    ['OneTrust', '#onetrust-pc-sdk, #onetrust-banner-sdk'],
+    ['Didomi', '#didomi-popup, #didomi-notice'],
+    ['Quantcast', '.qc-cmp2-container'],
+    ['Google Funding Choices', '.fc-consent-root'],
+    ['Cookiebot', '#CybotCookiebotDialog'],
+    ['Usercentrics', '#usercentrics-root'],
+    ['TrustArc', '#truste-consent-track, .truste_box_overlay'],
+    ['Sourcepoint', '.message-container, .priv-manager-container, #priv-manager-content']
+  ];
+
+  // English only. Button labels are matched whole, to avoid clicking the wrong thing.
+  const NEVER = /\b(accept|agree|allow all|enable all|consent to all|got it|i understand|ok(ay)?)\b|^(i )?consent$/i;
+  const BULK = /^(reject|refuse|decline|deny|disagree( to)?|object( to)?|turn off) all( (cookies|vendors|partners|purposes|legitimate interests?))?$/i;
+  const FIRST_REJECT = /^(reject|refuse|decline|deny)( all)?( (optional|non-essential))?( cookies)?$|^(disagree|do not consent|continue without (accepting|agreeing)|only (necessary|essential)( cookies)?|use (necessary|essential) cookies only)$/i;
+  const SETTINGS = /^(manage|more|customi[sz]e|cookie|privacy|show|view|change|set)( (my|your))?( (options|choices|settings|preferences|cookies|purposes|information))$|^(options|settings|preferences|manage|customi[sz]e|learn more|let me choose)$/i;
+  const WEAK_SETTINGS = /^(learn more|more information|show (more )?information)$/i;
+  // The "settings" button of common platforms, tried before any wording match.
+  const DIRECT = '.fc-cta-manage-options, #onetrust-pc-btn-handler, #didomi-notice-learn-more-button, ' +
+    '#CybotCookiebotDialogBodyLevelButtonCustomize, #CybotCookiebotDialogBodyButtonDetails, .sp_choice_type_12';
+  const CLOSE = /^close$/i;
+  const SUBVIEW = /legitimate interest|\bvendors?\b|\bpartners\b|third[- ]part/i;
+  const SAVE = /^(save|confirm)( (and|&) (exit|close|continue))?( (my|your))?( (choices?|settings|preferences|selection|and exit))?$|^allow selection$|^submit preferences$/i;
+  const ROW_OBJECT = /^(object|object to legitimate interests?|disagree|reject|off)$/i;
+  const BACK = /^(back|go back|‹ ?back|← ?back)$/i;
+  const PAYWALL = /(subscribe|pay)\b.{0,80}\b(without|reject|ad[- ]free)|reject.{0,40}\b(subscribe|pay)\b/i;
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const clean = (s) => (s || '').replace(/\s+/g, ' ').replace(/[›>»→]+\s*$/, '').trim();
+  const label = (el) => clean(el.innerText || el.value || el.getAttribute('aria-label') || el.textContent);
+
+  // querySelectorAll that also walks open shadow roots.
+  function deep(root, selector) {
+    const out = [];
+    const walk = (node) => {
+      if (node.shadowRoot) walk(node.shadowRoot);
+      for (const el of node.querySelectorAll('*')) {
+        if (el.matches(selector)) out.push(el);
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(root);
+    return out;
+  }
+
+  function visible(el) {
+    if (el.shadowRoot) return [...el.shadowRoot.children].some(visible);
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') return false;
+    if (r.width > 1 && r.height > 1) return true;
+    return [...el.children].some(visible);
+  }
+
+  // A banner floats above the page. This stops a page wrapper with "cookie" in its
+  // class name from being treated as one, and its checkboxes from being touched.
+  function isOverlay(el) {
+    if (el.matches('[role=dialog], [role=alertdialog], [aria-modal=true]')) return true;
+    for (let n = el; n && n !== el.ownerDocument.body; n = n.parentElement) {
+      if (/fixed|sticky/.test(getComputedStyle(n).position)) return true;
+    }
+    return false;
+  }
+
+  // Some platforms keep the settings screen in the page, hidden, behind the first
+  // one. The switch itself may be invisibly styled, so check what contains it.
+  function shown(t) {
+    const parent = t.parentElement;
+    if (parent && getComputedStyle(parent).visibility === 'hidden') return false;
+    for (let n = parent; n; n = n.parentElement ?? n.getRootNode().host) {
+      if (getComputedStyle(n).display === 'none') return false;
+    }
+    return true;
+  }
+
+  function findDialog(doc) {
+    for (const [name, selector] of KNOWN) {
+      const hits = [...doc.querySelectorAll(selector)].filter(visible);
+      if (hits.length) return { name, root: hits[0] };
+    }
+    const candidates = doc.querySelectorAll(
+      '[role=dialog], [role=alertdialog], [aria-modal=true], [id*=consent i], [class*=consent i], [id*=cookie i], [class*=cookie i], [id*=cmp i]');
+    for (const el of candidates) {
+      if (el === doc.body || el === doc.documentElement || !visible(el) || !isOverlay(el)) continue;
+      const text = el.textContent || '';
+      if (!/cookie|consent|legitimate interest|personal data|our partners/i.test(text)) continue;
+      if (buttons(el).some((b) => isChoice(label(b)))) return { name: 'Unknown platform', root: el };
+    }
+    return null;
+  }
+
+  const isChoice = (t) => NEVER.test(t) || FIRST_REJECT.test(t) || SETTINGS.test(t) || BULK.test(t) || SAVE.test(t);
+
+  function buttons(root) {
+    return deep(root, 'button, [role=button], [role=tab], a, input[type=button], input[type=submit]')
+      .filter((el) => {
+        // Never follow a link that leaves the page.
+        if (el.tagName !== 'A') return true;
+        const href = el.getAttribute('href');
+        return !href || href.startsWith('#') || href.startsWith('javascript:');
+      });
+  }
+
+  const find = (root, test) => buttons(root).find((b) => visible(b) && test(label(b)));
+  const toggles = (root) => deep(root, 'input[type=checkbox], [role=switch], [role=checkbox]')
+    // A native checkbox that also has a role must only be counted once (deep lists it once).
+    .filter((t) => shown(t) && !/select[- ]?all|search|filter/i.test(t.id + ' ' + (t.getAttribute('aria-label') || '')));
+
+  const isOn = (t) => (t.tagName === 'INPUT' ? t.checked : t.getAttribute('aria-checked') === 'true');
+  const isLocked = (t) => t.disabled || t.getAttribute('aria-disabled') === 'true';
+  const isLegit = (t) => {
+    const hint = [t.id, t.className, t.name, t.getAttribute('aria-label')].join(' ');
+    return /legit|leg[-_]?int|\bli\b|object/i.test(hint);
+  };
+
+  async function run(doc, opts = {}) {
+    const delay = opts.delay ?? 450;
+    const deadline = Date.now() + (opts.timeout ?? 90000);
+    let dialog = findDialog(doc);
+    if (!dialog) return null;
+
+    const report = {
+      platform: dialog.name, bulkClicks: [], consentOff: 0, legitimateOff: 0,
+      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, saved: null, outcome: 'unfinished'
+    };
+    const done = new WeakSet();
+    const opened = new Set();
+
+    const click = async (el) => {
+      if (NEVER.test(label(el))) return false;
+      done.add(el);
+      if (report.clicked.length < 20) report.clicked.push(label(el).slice(0, 40));
+      el.click();
+      await sleep(delay);
+      return true;
+    };
+    // The dialog is often replaced between layers, so look it up again.
+    const root = () => {
+      const next = findDialog(doc);
+      if (next) dialog = next;
+      return dialog.root.isConnected && visible(dialog.root) ? dialog.root : null;
+    };
+
+    // Layer 1: prefer settings, because a banner's "Reject all" often closes the
+    // dialog before legitimate interest can be objected to.
+    const inSettings = () => root() && (toggles(root()).length || find(root(), (t) => SAVE.test(t) || /^object all/i.test(t)));
+    // A platform's own settings button, if showing, means we are on the first screen.
+    if (deep(dialog.root, DIRECT).some(visible) || !inSettings()) {
+      const wording = (t) => SETTINGS.test(t) || /^(manage|customi[sz]e)\b/i.test(t);
+      const settings = deep(dialog.root, DIRECT).find(visible)
+        ?? find(dialog.root, (t) => wording(t) && !WEAK_SETTINGS.test(t))
+        ?? find(dialog.root, wording);
+      if (settings) {
+        await click(settings);
+        for (let i = 0; i < 10 && root() && !inSettings(); i++) await sleep(delay);
+        // Stop here rather than wander off clicking other links on the first screen.
+        if (root() && !inSettings()) {
+          // Inside a frame, settings usually open in another frame, which reports itself.
+          if (doc.defaultView !== doc.defaultView.top) return null;
+          report.outcome = 'settings-not-opened';
+          return report;
+        }
+      } else {
+        const reject = find(dialog.root, (t) => FIRST_REJECT.test(t) || BULK.test(t));
+        if (reject) {
+          report.bulkClicks.push(label(reject));
+          await click(reject);
+          report.outcome = 'first-layer-only';
+        } else {
+          report.outcome = PAYWALL.test(dialog.root.textContent) ? 'pay-or-consent' : 'no-reject-path';
+        }
+        return report;
+      }
+    }
+
+    async function switchOff(view) {
+      for (const b of buttons(view)) {
+        if (Date.now() > deadline) return;
+        if (!done.has(b) && visible(b) && BULK.test(label(b)) && /^object/i.test(label(b))) {
+          report.bulkClicks.push(label(b));
+          await click(b);
+        }
+      }
+      let n = 0;
+      for (const t of toggles(view)) {
+        if (done.has(t) || isLocked(t) || !isOn(t)) continue;
+        // In an "Object" switch, ON means already objected.
+        if (/^object/i.test(t.getAttribute('aria-label') || '')) continue;
+        done.add(t);
+        const legit = isLegit(t);
+        t.click();
+        if (!isOn(t)) legit ? report.legitimateOff++ : report.consentOff++;
+        if (++n % 40 === 0) await sleep(30); // long vendor lists: keep the page responsive
+        if (Date.now() > deadline) return;
+      }
+      // Per-row "Object" / "Disagree" buttons.
+      for (const b of buttons(view)) {
+        if (done.has(b) || !ROW_OBJECT.test(label(b)) || !visible(b)) continue;
+        if (b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true') continue;
+        done.add(b);
+        b.click();
+        report.objectClicks++;
+        if (report.objectClicks % 40 === 0) await sleep(30);
+        if (Date.now() > deadline) return;
+      }
+    }
+
+    // Work through one view, including collapsed sections and lazily loaded rows.
+    async function processView() {
+      let view = root();
+      if (!view) return;
+      for (const h of deep(view, '[aria-expanded=false]')) {
+        if (done.has(h) || h.tagName === 'A' || NEVER.test(label(h)) || !visible(h)) continue;
+        done.add(h);
+        h.click();
+      }
+      await sleep(delay);
+      await switchOff(root() || view);
+      view = root();
+      if (!view) return;
+      for (const box of deep(view, 'div, ul, section, tbody')) {
+        if (box.scrollHeight <= box.clientHeight + 40 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
+        for (let y = 0; y < box.scrollHeight && Date.now() < deadline; y += Math.max(100, box.clientHeight * 0.8)) {
+          box.scrollTop = y;
+          await sleep(60);
+          await switchOff(root() || view);
+        }
+      }
+    }
+
+    // Layers 2 and 3: this view, then every legitimate-interest / vendor view.
+    await processView();
+    for (let i = 0; i < 12 && root() && Date.now() < deadline; i++) {
+      const unseen = (t) => t.length < 70 && SUBVIEW.test(t) && !BULK.test(t) && !SAVE.test(t) && !NEVER.test(t) && !opened.has(t);
+      let link = find(root(), unseen);
+      if (!link) {
+        const back = find(root(), (t) => BACK.test(t));
+        if (!back || done.has(back)) break;
+        await click(back);
+        link = root() && find(root(), unseen);
+        if (!link) break;
+      }
+      opened.add(label(link));
+      report.viewsOpened.push(label(link));
+      const toggleCount = () => (root() ? toggles(root()).length : 0);
+      const closers = () => (root() ? buttons(root()).filter((b) => visible(b) && CLOSE.test(label(b))) : []);
+      const before = { toggles: toggleCount(), closers: closers() };
+      await click(link);
+      // An information-only pop-up (a plain list of names): close it again.
+      const closer = closers().find((b) => !before.closers.includes(b));
+      if (closer && toggleCount() <= before.toggles) {
+        await click(closer);
+        continue;
+      }
+      await processView();
+    }
+
+    // Count what is left in the current view before saving.
+    if (root()) {
+      for (const t of toggles(root())) {
+        if (!isOn(t) || /^object/i.test(t.getAttribute('aria-label') || '')) continue;
+        isLocked(t) ? report.lockedOn++ : report.stillOn++;
+      }
+      let save = find(root(), (t) => SAVE.test(t));
+      if (!save) {
+        const back = find(root(), (t) => BACK.test(t));
+        if (back) { await click(back); save = root() && find(root(), (t) => SAVE.test(t)); }
+      }
+      // "Reject all" is kept for last: when there is no save button, or when there
+      // was nothing to switch off one by one.
+      const rejectAll = find(root(), (t) => BULK.test(t) && !/^object/i.test(t));
+      if (rejectAll && (!save || !(report.consentOff + report.legitimateOff + report.objectClicks))) {
+        report.bulkClicks.push(label(rejectAll));
+        await click(rejectAll);
+        save = root() && find(root(), (t) => SAVE.test(t));
+      }
+      // "Allow selection" is only safe when nothing optional is still ticked.
+      if (!root()) {
+        report.saved = true;
+      } else if (save && !(report.stillOn && /^allow/i.test(label(save)))) {
+        await click(save);
+        report.saved = !root();
+      } else {
+        report.saved = false;
+      }
+    } else {
+      report.saved = true; // a bulk button closed the dialog
+    }
+    report.outcome = report.saved && !report.stillOn ? 'done' : 'unfinished';
+    return report;
+  }
+
+  globalThis.RejectEngine = { run, findDialog };
+})();

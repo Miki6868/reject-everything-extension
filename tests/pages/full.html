@@ -1,0 +1,26 @@
+<!DOCTYPE html><meta charset="utf-8"><title>mock CMP</title>
+<div id="cmp" class="consent-banner" role="dialog" style="position:fixed;inset:20px;background:#fff"></div>
+<script>
+// State the mock "site" records. Legitimate interest starts ON, as on real banners.
+const S={pc:{1:true,3:true},pl:{2:true,7:true},vc:{},vl:{}};
+for(let i=1;i<=600;i++){S.vc[i]=true;S.vl[i]=true}
+window.accepted=false; window.saved=false;
+let cb;window.__tcfapi=(c,v,f)=>{cb=f;f(data(),true)};
+const data=()=>({eventStatus:window.saved?'useractioncomplete':'tcloaded',purpose:{consents:S.pc,legitimateInterests:S.pl},vendor:{consents:S.vc,legitimateInterests:S.vl}});
+const el=document.getElementById('cmp');
+const tog=(o,k,legit)=>`<label><input type="checkbox" data-o="${o}" data-k="${k}" class="${legit?'legit':'consent'}" ${S[o][k]?'checked':''}>${k}</label>`;
+function show(view){
+ if(view==='banner') el.innerHTML='We and our partners use cookies <button onclick="acc()">Accept all</button><button onclick="el.remove()">Reject all</button><button onclick="show(\'main\')">Manage options</button>';
+ if(view==='main') el.innerHTML='<h2>Cookie consent</h2><button onclick="acc()">Accept all</button>'+tog('pc',1)+tog('pc',3)+'<label><input type="checkbox" checked disabled>Necessary</label><button onclick="show(\'li\')">Legitimate interest</button><button onclick="show(\'vendors\')">View our 600 partners</button><button onclick="window.trap=true;save()">Reject all</button><button onclick="save()">Confirm choices</button>';
+ if(view==='li') el.innerHTML='<h2>Legitimate interest</h2>'+tog('pl',2,1)+tog('pl',7,1)+'<button onclick="show(\'main\')">Back</button>';
+ if(view==='vendors'){ el.innerHTML='<h2>Vendors (cookie consent)</h2><div id="list" style="height:200px;overflow:auto"></div><button onclick="show(\'main\')">Back</button>';
+   const list=el.querySelector('#list'); let n=0;
+   const more=()=>{let h='';for(let i=0;i<60&&n<600;i++){n++;h+='<div>'+tog('vc',n)+tog('vl',n,1)+'</div>'}list.insertAdjacentHTML('beforeend',h)};
+   more(); list.onscroll=()=>{if(list.scrollTop+list.clientHeight>list.scrollHeight-300)more()};
+ }
+}
+el.addEventListener('change',e=>{const d=e.target.dataset;if(d.o)S[d.o][d.k]=e.target.checked});
+function acc(){window.accepted=true}
+function save(){window.saved=true;el.remove();cb&&cb(data(),true)}
+show('banner');
+</script>
