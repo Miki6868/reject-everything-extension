@@ -4,11 +4,30 @@ A browser extension that works through cookie consent banners for you: it opens 
 settings, switches off consent, objects to legitimate interest, checks the vendor
 list, saves, and then shows what the site actually recorded (IAB TCF).
 
+## How it works
+1. Opens the banner's settings.
+2. Switches off consent and objects to legitimate interest, including vendor views.
+3. Saves. "Reject all" is used if there is no save button, or nothing to switch off.
+
+It never presses Accept or Consent. If a site shows the banner again, it goes
+through it again.
+
 ## Status
 - Worked on thejournal.ie (Google Funding Choices) in Firefox 162.
 - Other banner platforms are only tested against mock pages, in Chromium.
 - Button labels are English only. Pay-or-accept walls are left alone.
 - A zero in the report covers TCF purposes and vendors only.
+
+## Sites to check next
+Mainstream sites still to be tried in Firefox. Ticked means it worked.
+
+- [x] thejournal.ie
+- [ ] independent.ie
+- [ ] irishtimes.com
+- [ ] breakingnews.ie
+- [ ] rte.ie
+- [ ] speedtest.net
+- [ ] theguardian.com
 
 ## Install
 **Firefox (140+)**
@@ -23,7 +42,9 @@ list, saves, and then shows what the site actually recorded (IAB TCF).
 - Test: `pip install playwright && playwright install chromium && python tests/run.py`
 
 ## Privacy
-Everything stays on your device. Nothing is sent anywhere.
+Everything stays on your device. The extension sends nothing anywhere. It keeps only:
+- the current tab's report, until the page reloads or the browser closes
+- the list of sites you paused, until you resume them
 
 ## Credits
 Some banner names and selectors were informed by
