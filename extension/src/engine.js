@@ -19,7 +19,7 @@
   // English only. Button labels are matched whole, to avoid clicking the wrong thing.
   const NEVER = /\b(accept|agree|allow all|enable all|consent to all|got it|i understand|ok(ay)?)\b|^(i )?consent$/i;
   const BULK = /^(reject|refuse|decline|deny|disagree( to)?|object( to)?|turn off) all( (cookies|vendors|partners|purposes|legitimate interests?))?$/i;
-  const FIRST_REJECT = /^(reject|refuse|decline|deny)( all)?( (optional|non-essential))?( cookies)?$|^(disagree|do not consent|continue without (accepting|agreeing)|only (necessary|essential)( cookies)?|use (necessary|essential) cookies only)$/i;
+  const FIRST_REJECT = /^(reject|refuse|decline|deny)( all)?( (optional|non-essential))?( cookies)?$|^(disagree|do not consent|continue without (accepting|agreeing)|only (necessary|essential)( cookies)?|(necessary|essential)( cookies)? only|use (necessary|essential) cookies only)$/i;
   const SETTINGS = /^(manage|more|customi[sz]e|cookie|privacy|show|view|change|set)( (my|your))?( (options|choices|settings|preferences|cookies|purposes|information))$|^(options|settings|preferences|manage|customi[sz]e|learn more|let me choose)$/i;
   const WEAK_SETTINGS = /^(learn more|more information|show (more )?information)$/i;
   // The "settings" button of common platforms, tried before any wording match.
@@ -82,8 +82,10 @@
 
   function findDialog(doc) {
     for (const [name, selector] of KNOWN) {
-      const hits = [...doc.querySelectorAll(selector)].filter(visible);
-      if (hits.length) return { name, root: hits[0] };
+      for (const one of selector.split(', ')) {
+        const hit = [...doc.querySelectorAll(one)].find(visible);
+        if (hit) return { name, root: hit };
+      }
     }
     const candidates = doc.querySelectorAll(
       '[role=dialog], [role=alertdialog], [aria-modal=true], [id*=consent i], [class*=consent i], [id*=cookie i], [class*=cookie i], [id*=cmp i]');
@@ -275,7 +277,7 @@
       }
       // "Reject all" is kept for last: when there is no save button, or when there
       // was nothing to switch off one by one.
-      const rejectAll = find(root(), (t) => BULK.test(t) && !/^object/i.test(t));
+      const rejectAll = find(root(), (t) => (BULK.test(t) && !/^object/i.test(t)) || FIRST_REJECT.test(t));
       if (rejectAll && (!save || !(report.consentOff + report.legitimateOff + report.objectClicks))) {
         report.bulkClicks.push(label(rejectAll));
         await click(rejectAll);

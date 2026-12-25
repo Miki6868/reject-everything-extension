@@ -1,0 +1,26 @@
+<!DOCTYPE html><meta charset="utf-8"><title>OneTrust mock</title>
+<style>#onetrust-banner-sdk{position:fixed;bottom:0;left:0;right:0;background:#222;color:#fff;padding:20px}
+#onetrust-pc-sdk{position:fixed;top:20px;left:100px;width:560px;max-height:500px;overflow:auto;background:#fff;z-index:2;display:none}</style>
+<div id="onetrust-consent-sdk">
+ <div id="onetrust-banner-sdk">We and our partners use cookies
+  <button onclick="window.accepted=true">Accept All</button>
+  <button id="onetrust-pc-btn-handler" onclick="setTimeout(()=>{pc.style.display='block';window.trail.push('settings')},800)">Show Purposes</button></div>
+ <div id="onetrust-pc-sdk" role="dialog"></div>
+</div>
+<script>
+// As on the real site: the bottom banner stays visible behind the settings window,
+// consent starts off, and there is one legitimate interest objection to make.
+window.trail=[];window.accepted=false;window.saved=false;window.objected=false;window.vendorOn=true;
+const pc=document.getElementById('onetrust-pc-sdk');
+const main=()=>{pc.innerHTML=`<h2>About Your Privacy (cookies)</h2><button onclick="window.accepted=true">Allow All</button>
+ <button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true')">+</button>
+ <label><input type="checkbox" class="category-switch-handler">Store information</label>
+ <button class="ot-obj-leg-btn-handler" onclick="window.objected=true;this.textContent='Remove Objection'">Object to Legitimate Interests</button>
+ <button onclick="vendors()">List of Partners (vendors)</button>
+ <button onclick="window.trail.push('essential');done()">Essential Cookies Only</button>
+ <button onclick="window.trail.push('save');done()">Save Preferences</button>`};
+function vendors(){window.trail.push('vendors');pc.innerHTML=`<h2>Partners (cookies)</h2><button aria-label="Back" onclick="main()">Back</button>
+ <label><input type="checkbox" class="leg-int" ${window.vendorOn?'checked':''} onchange="window.vendorOn=this.checked">Partner A legitimate interest</label>`}
+function done(){window.saved=true;document.getElementById('onetrust-consent-sdk').remove()}
+main();
+</script>

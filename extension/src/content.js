@@ -33,6 +33,9 @@
     try {
       const report = await globalThis.RejectEngine.run(document);
       if (!report) send({ type: 'working', platform: null });
+      // Don't start over on a window this run opened and could not finish.
+      const after = globalThis.RejectEngine.findDialog(document);
+      if (after) handled.add(after.root);
       if (report) {
         runs++;
         send({ type: 'report', report });

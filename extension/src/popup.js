@@ -45,6 +45,7 @@ async function render() {
     line('What the site recorded', 'h2');
     const t = data.tcf;
     if (!t) line("Couldn't confirm: no readable TCF record.");
+    else if (t.status === 'cmpuishown') line('Nothing saved yet: the banner is still open.');
     else {
       line(`Purposes with consent: ${t.purposeConsent.join(', ') || 'none'}`);
       line(`Purposes on legitimate interest: ${t.purposeLegit.join(', ') || 'none'}`);

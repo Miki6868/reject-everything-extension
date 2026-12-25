@@ -11,7 +11,7 @@ async def main():
         c=await p.chromium.launch_persistent_context(tempfile.mkdtemp(),channel='chromium',headless=True,
             args=[f'--disable-extensions-except={EXT}',f'--load-extension={EXT}'])
         sw=c.service_workers[0] if c.service_workers else await c.wait_for_event('serviceworker')
-        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15)]:
+        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18)]:
             pg=await c.new_page(); errs=[]
             pg.on('pageerror',lambda e:errs.append(str(e)))
             await pg.goto(f'http://127.0.0.1:8765/{name}.html'); t=time.time()
@@ -23,6 +23,9 @@ async def main():
             if name=='full': assert not await pg.evaluate('!!window.trap') and not await pg.evaluate('Object.values(S).some(o=>Object.values(o).some(Boolean))')
             if name in ('innocent','wrapper'): assert await pg.evaluate('a.checked'), name
             if name=='iframe': assert await pg.evaluate('window.res')=={'objected':2,'consent':False}
+            if name=='onetrust':
+                print('onetrust:',await pg.evaluate('({saved:window.saved,objected,vendorOn,trail})'))
+                assert await pg.evaluate('window.saved && window.objected && !window.vendorOn')
             if name=='funding': assert await pg.evaluate('window.saved && !Object.values(S).some(o=>Object.values(o).some(Boolean))')
             if name=='full':
                 print('early reject-all used:',await pg.evaluate('!!window.trap'))
