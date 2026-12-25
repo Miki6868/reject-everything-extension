@@ -54,7 +54,7 @@ US sites (as seen from Ireland, where the banner may differ from the US one):
 Private windows are off until you allow them: `about:addons` > *Reject Everything* >
 *Run in Private Windows* > *Allow*. An extension cannot switch this on itself.
 
-A temporary add-on is removed when Firefox restarts, and its saved reports go with it.
+A temporary add-on is removed when Firefox restarts.
 
 **Chrome, Edge, Brave:** extensions page > Developer mode > *Load unpacked* > `extension/`.
 
@@ -64,11 +64,12 @@ A temporary add-on is removed when Firefox restarts, and its saved reports go wi
 
 ## Privacy
 Everything stays on your device. The extension sends nothing anywhere. It keeps:
-- the last report for each site it worked on (up to 500), so it shows on later
-  visits, until you press *Forget this site* or *Delete all saved reports*
+- each tab's report, until the tab moves to another site, is closed, or the browser closes
 - the list of sites you paused, until you resume them
 
-From private windows, both are held in memory only and are gone when the browser closes.
+No history of the sites it worked on is kept. It runs again whenever a banner shows.
+
+A pause set in a private window is kept in memory only, until the browser closes.
 
 ## Credits
 Some banner names and selectors were informed by

@@ -69,13 +69,9 @@ async def main():
         await view.add_init_script(f"const q=chrome.tabs.query.bind(chrome.tabs);chrome.tabs.query=async()=>(await q({{}})).filter(t=>t.id==={tid})")
         await view.goto(f"chrome-extension://{sw.url.split('/')[2]}/src/popup.html"); await view.wait_for_timeout(1500)
         text=await view.inner_text('body')
-        print('HISTORY badge',repr(badge),'| shown:','Saved report from an earlier visit' in text,'| private reminder:','Off in private windows' in text)
-        assert badge in ('✓','!') and 'Saved report from an earlier visit' in text and 'Off in private windows' in text
-        await view.click('#forget'); await view.wait_for_timeout(1000)
-        text=await view.inner_text('body')
-        gone=await sw.evaluate("chrome.storage.local.get('site:127.0.0.1')")
-        print('FORGET removed:',gone=={},'| report hidden:','Saved report' not in text)
-        assert gone=={} and 'Saved report' not in text
+        kept=[k for k in await sw.evaluate('chrome.storage.local.get(null)') if k.startswith('site:')]
+        print('NO HISTORY badge',repr(badge),'| saved sites:',kept,'| private reminder:','Off in private windows' in text)
+        assert badge=='' and kept==[] and 'Saved report' not in text and 'Off in private windows' in text
         await view.close()
         ext=sw.url.split('/')[2]; pop=await c.new_page()
         await pop.set_viewport_size({'width':344,'height':520})

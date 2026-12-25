@@ -22,9 +22,7 @@ const OUTCOME = {
 
 let tab, host = '';
 
-const siteKey = () => 'site:' + host.replace(/^www\./, '');
-const historyIn = () => (tab.incognito ? api.storage.session : api.storage.local);
-const recorded = (t) => (t && t.status !== 'cmpuishown' ? t : null);
+const historyIn = () => (tab.incognito ? api.storage.session : api.storage.local); // for the pause list
 
 function showReport(r) {
   line(r.platform, 'h2');
@@ -36,7 +34,10 @@ function showReport(r) {
   line(`Legitimate interest switched off / objected: ${r.legitimateOff + r.objectClicks}`);
   if (r.clicked?.length) line('Pressed: ' + r.clicked.join(' > '), 'p', 'note');
   if (r.viewsOpened.length) line('Views opened: ' + r.viewsOpened.join(', '));
-  if (r.lockedOn) line(`Site offers no off switch: ${r.lockedOn}`);
+  if (r.lockedOn) {
+    line(`Site offers no off switch: ${r.lockedOn}`);
+    line('These are locked on by the site, often because it calls them strictly necessary. They cannot be refused in the banner.', 'p', 'note');
+  }
   if (r.stillOn) line(`Failed to switch off: ${r.stillOn}`);
 }
 
@@ -59,7 +60,6 @@ function showRecord(t, title) {
 
 async function render() {
   const data = (await api.storage.session.get('tab:' + tab.id))['tab:' + tab.id];
-  const old = host ? (await historyIn().get(siteKey()))[siteKey()] : null;
   const running = Object.values(data?.progress ?? {});
   const current = (data?.reports ?? []).filter((r) => r.outcome !== 'opened-elsewhere');
   let page = null;
@@ -78,14 +78,7 @@ async function render() {
     if (!page) line('Not running on this page. Reload the page. If that does not help, allow this extension access to all websites.');
     else if (page.paused) line('Paused on this site. Nothing was touched.');
     else if (page.banner) line(`Banner seen (${page.banner}), no result yet.`);
-    else if (old) line('Nothing was touched on this visit.');
     else line('Running, but no consent banner recognised on this page. Nothing was touched.');
-    if (old) {
-      line('Saved report from an earlier visit:', 'p', 'ok');
-      showReport(old.report);
-      const now = recorded(data?.tcf);
-      showRecord(now ?? old.tcf, now ? 'What the site records now' : 'What the site recorded then');
-    }
   }
   for (const r of data?.reports ?? []) showReport(r);
   if (data?.reports.length) showRecord(data.tcf, 'What the site recorded');
@@ -96,9 +89,6 @@ async function render() {
     line('Off in private windows. Only you can turn that on: ' + where, 'p', 'warn');
   }
   line('Version ' + api.runtime.getManifest().version, 'p', 'note');
-  document.getElementById('forget').hidden = !old;
-  document.getElementById('forgetAll').hidden =
-    !Object.keys(await historyIn().get(null)).some((k) => k.startsWith('site:'));
 }
 
 (async () => {
@@ -107,11 +97,6 @@ async function render() {
   // Redraw while the popup is open, one redraw at a time.
   let chain = render();
   api.storage.onChanged.addListener(() => { chain = chain.then(render); });
-  document.getElementById('forget').onclick = () => historyIn().remove(siteKey());
-  document.getElementById('forgetAll').onclick = async () => {
-    const all = Object.keys(await historyIn().get(null)).filter((k) => k.startsWith('site:'));
-    await historyIn().remove(all);
-  };
 
   const button = document.getElementById('pause');
   if (!host) { button.hidden = true; return; }
