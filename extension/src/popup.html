@@ -8,6 +8,20 @@
   p { margin: 2px 0; }
   .note { opacity: .7; font-size: 12px; }
   button { margin-top: 12px; font: inherit; }
+  .ok { border-left: 3px solid #15803d; padding-left: 8px; }
+  .warn { border-left: 3px solid #b45309; padding-left: 8px; }
+  details { margin-top: 10px; font-size: 12px; }
+  dt { font-weight: 600; margin-top: 6px; }
+  dd { margin: 0; opacity: .8; }
 </style></head>
-<body><h1 id="title">Consent report</h1><div id="out"></div><button id="pause"></button>
+<body><h1 id="title">Consent report</h1><div id="out"></div>
+<details><summary>Legend: what do these mean?</summary>
+<dl>
+  <dt>✓ on the icon</dt><dd>Saved, and no purpose is recorded as on.</dd>
+  <dt>! on the icon</dt><dd>Something is still on or could not be handled.</dd>
+  <dt>Purpose</dt><dd>What your data may be used for, such as personalised ads.</dd>
+  <dt>Vendor</dt><dd>A company that wants to use it. It needs its own flag and the purpose.</dd>
+  <dt>Leftover vendor flags</dt><dd>Not a problem while no purpose is on.</dd>
+  <dt>No off switch</dt><dd>Some things, such as security and fraud prevention, cannot be refused in the banner.</dd>
+</dl></details><button id="pause"></button>
 <script src="popup.js"></script></body></html>

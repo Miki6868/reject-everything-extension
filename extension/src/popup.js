@@ -62,13 +62,15 @@ async function render() {
       line(`Purposes with consent: ${t.purposeConsent.join(', ') || 'none'}`);
       line(`Purposes on legitimate interest: ${t.purposeLegit.join(', ') || 'none'}`);
       line(`Vendors with consent: ${t.vendorConsent}`);
-      if (t.vendorConsent) {
-        line(`Vendor IDs: ${(t.vendorIds ?? []).join(', ')}`);
-        line(`Warning: ${t.vendorConsent} vendors still have consent.` +
-          (t.purposeConsent.length ? '' : ' No purpose has consent, which limits what they can do with it.'));
-      }
       line(`Vendors on legitimate interest: ${t.vendorLegit}`);
-      line('Some vendor entries can remain for purposes that have no off switch.', 'p', 'note');
+      if (t.vendorConsent || t.vendorLegit) {
+        const ids = t.vendorConsent ? ` (vendor IDs ${(t.vendorIds ?? []).join(', ')})` : '';
+        if (!t.purposeConsent.length && !t.purposeLegit.length) {
+          line(`Not a problem: some vendors are still flagged${ids}, but no purpose is on, so the flag gives them nothing to use.`, 'p', 'ok');
+        } else {
+          line(`Check this: vendors are still flagged${ids} and at least one purpose is on.`, 'p', 'warn');
+        }
+      }
     }
   }
   line('Version ' + api.runtime.getManifest().version, 'p', 'note');

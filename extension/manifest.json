@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Reject Everything (consent rejecter)",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Rejects consent, objects to legitimate interest and vendors, then shows what the site recorded.",
   "permissions": [
     "storage",

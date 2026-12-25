@@ -10,6 +10,7 @@
 <script>
 // As on the real site: the bottom banner stays visible behind the settings window,
 // consent starts off, and there is one legitimate interest objection to make.
+window.__tcfapi=(c,v,f)=>f({eventStatus:window.saved?'useractioncomplete':'tcloaded',purpose:{consents:{},legitimateInterests:{}},vendor:{consents:{46:true,278:true,315:true},legitimateInterests:{}}},true);
 window.trail=[];window.accepted=false;window.saved=false;window.objected=false;window.vendorOn=true;
 const pc=document.getElementById('onetrust-pc-sdk');
 const main=()=>{pc.innerHTML=`<h2>About Your Privacy (cookies)</h2><button onclick="window.accepted=true">Allow All</button>

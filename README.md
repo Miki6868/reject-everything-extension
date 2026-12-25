@@ -15,15 +15,16 @@ It never presses Accept or Consent. If a site shows the banner again, it goes
 through it again.
 
 ## Status
-- Worked on thejournal.ie (Google Funding Choices) in Firefox 162.
-- Other banner platforms are only tested against mock pages, in Chromium.
+- Worked on cnn.com (OneTrust) in Firefox 162: saved, no purpose left on.
+  Three vendor flags stay set there, and the cause is not known yet.
+- Automated tests run against mock pages, in Chromium only.
 - Button labels are English only. Pay-or-accept walls are left alone.
 - A zero in the report covers TCF purposes and vendors only.
+- Leftover vendor flags are not a problem while no purpose is on: a vendor needs both.
 
 ## Sites to check next
 Mainstream sites still to be tried in Firefox. Ticked means it worked.
 
-- [x] thejournal.ie
 - [ ] independent.ie
 - [ ] irishtimes.com
 - [ ] breakingnews.ie
@@ -33,7 +34,7 @@ Mainstream sites still to be tried in Firefox. Ticked means it worked.
 
 US sites (as seen from Ireland, where the banner may differ from the US one):
 
-- [ ] cnn.com
+- [x] cnn.com (a few vendor flags remain, with no purpose on)
 - [ ] nytimes.com
 - [ ] washingtonpost.com
 - [ ] foxnews.com

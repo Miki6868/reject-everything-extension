@@ -46,6 +46,14 @@ async def main():
                 left=await pg.evaluate('Object.values(V).filter(Boolean).length')
                 print('BIG vendors left on:',left,'report:',got[f'tab:{tid}']['reports'][-1]['outcome'],'trail:',await pg.evaluate('window.trail'))
                 assert left==0 and got[f'tab:{tid}']['reports'][-1]['outcome']=='done' and 'filter' not in await pg.evaluate('window.trail')
+            if name=='onetrust':
+                badge=await sw.evaluate(f'chrome.action.getBadgeText({{tabId:{tid}}})')
+                view=await c.new_page()
+                await view.add_init_script(f"const q=chrome.tabs.query.bind(chrome.tabs);chrome.tabs.query=async()=>(await q({{}})).filter(t=>t.id==={tid})")
+                await view.goto(f"chrome-extension://{sw.url.split('/')[2]}/src/popup.html"); await view.wait_for_timeout(1500)
+                text=await view.inner_text('body'); await view.close()
+                print('LEGEND badge',repr(badge),'| note shown:','Not a problem' in text,'| legend:','Legend' in text)
+                assert badge=='✓' and 'Not a problem' in text and '46, 278, 315' in text and 'Legend' in text
             if name=='funding': assert await pg.evaluate('window.saved && !Object.values(S).some(o=>Object.values(o).some(Boolean))')
             if name=='full':
                 print('early reject-all used:',await pg.evaluate('!!window.trap'))
