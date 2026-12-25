@@ -187,11 +187,15 @@
     const done = new WeakSet();
     const opened = new Set();
 
-    const click = async (el) => {
+    // `final` marks the press that saves: the page may reload before we can report.
+    const click = async (el, final = false) => {
       if (NEVER.test(label(el))) return false;
       done.add(el);
       screen.cover(dialog.root);
       if (report.clicked.length < 20) report.clicked.push(label(el).slice(0, 40));
+      if (final) report.saving = true;
+      // Recorded before the press, so there is a report even if this page goes away.
+      await opts.onProgress?.(report);
       el.click();
       await settle(doc.documentElement, delay * 2);
       return true;
@@ -218,16 +222,15 @@
         // Stop here rather than wander off clicking other links on the first screen.
         if (root() && !inSettings()) {
           // Inside a frame, settings usually open in another frame, which reports itself.
-          if (doc.defaultView !== doc.defaultView.top) return null;
-          report.outcome = 'settings-not-opened';
+          report.outcome = doc.defaultView !== doc.defaultView.top ? 'opened-elsewhere' : 'settings-not-opened';
           return report;
         }
       } else {
         const reject = find(dialog.root, (t) => FIRST_REJECT.test(t) || BULK.test(t));
         if (reject) {
           report.bulkClicks.push(label(reject));
-          await click(reject);
           report.outcome = 'first-layer-only';
+          await click(reject, true);
         } else {
           report.outcome = PAYWALL.test(dialog.root.textContent) ? 'pay-or-consent' : 'no-reject-path';
         }
@@ -335,14 +338,14 @@
       const rejectAll = find(root(), (t) => (BULK.test(t) && !/^object/i.test(t)) || FIRST_REJECT.test(t));
       if (rejectAll && (!save || !(report.consentOff + report.legitimateOff + report.objectClicks))) {
         report.bulkClicks.push(label(rejectAll));
-        await click(rejectAll);
+        await click(rejectAll, true);
         save = root() && find(root(), (t) => SAVE.test(t));
       }
       // "Allow selection" is only safe when nothing optional is still ticked.
       if (!root()) {
         report.saved = true;
       } else if (save && !(report.stillOn && /^allow/i.test(label(save)))) {
-        await click(save);
+        await click(save, true);
         report.saved = !root();
       } else {
         report.saved = false;

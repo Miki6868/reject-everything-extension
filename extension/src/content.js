@@ -7,13 +7,28 @@
   const send = (msg) => { try { Promise.resolve(api.runtime.sendMessage(msg)).catch(() => {}); } catch (e) {} };
 
   const isTop = window === window.top;
-  if (isTop) send({ type: 'newpage' }); // a real page load starts a fresh report
+  if (isTop) send({ type: 'newpage' }); // lets a run cut off by a reload be reported
+  let paused = false, notice = null;
+
+  function showNotice(text, ok) {
+    notice?.remove();
+    notice = document.createElement('div');
+    notice.textContent = text;
+    notice.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;max-width:320px;' +
+      'color:#fff;font:13px system-ui,sans-serif;padding:8px 14px;border-radius:12px;background:' +
+      (ok ? '#15803d' : '#b45309');
+    document.documentElement.appendChild(notice);
+    const mine = notice;
+    setTimeout(() => mine.remove(), 8000);
+  }
 
   // Lets the popup tell "not running here" apart from "no banner recognised".
   api.runtime.onMessage.addListener((msg) => {
-    if (msg?.type !== 'ping' || !isTop) return;
+    if (!isTop) return;
+    if (msg?.type === 'notice') showNotice(msg.text, msg.ok);
+    if (msg?.type !== 'ping') return;
     const found = globalThis.RejectEngine.findDialog(document);
-    return Promise.resolve({ running: true, banner: found?.name ?? null });
+    return Promise.resolve({ running: true, paused, banner: found?.name ?? null });
   });
 
   // What the site's consent framework recorded (from tcf-main.js, top frame only).
@@ -29,10 +44,13 @@
     if (!found || handled.has(found.root)) return;
     handled.add(found.root);
     busy = true;
-    send({ type: 'working', platform: found.name });
     try {
-      const report = await globalThis.RejectEngine.run(document);
-      if (!report) send({ type: 'working', platform: null });
+      // Wait briefly for the background to have it, then carry on regardless.
+      const onProgress = (r) => Promise.race([
+        Promise.resolve(api.runtime.sendMessage({ type: 'progress', report: r })).catch(() => {}),
+        new Promise((done) => setTimeout(done, 300))
+      ]);
+      const report = await globalThis.RejectEngine.run(document, { onProgress });
       // Don't start over on a window this run opened and could not finish.
       const after = globalThis.RejectEngine.findDialog(document);
       if (after) handled.add(after.root);
@@ -42,7 +60,7 @@
         window.postMessage({ __rejectEverythingAsk: true }, '*');
       }
     } catch (e) {
-      send({ type: 'error', message: String(e && e.message || e).slice(0, 200) });
+      send({ type: 'error', platform: found.name, message: String(e && e.message || e).slice(0, 200) });
     } finally {
       busy = false;
     }
@@ -52,7 +70,6 @@
     const key = 'paused:' + (location.ancestorOrigins?.[location.ancestorOrigins.length - 1]
       ? new URL(location.ancestorOrigins[location.ancestorOrigins.length - 1]).hostname
       : location.hostname);
-    let paused = false;
     try {
       // In iframes without ancestorOrigins (Firefox), ask the background for the tab's host.
       const reply = await api.runtime.sendMessage({ type: 'isPaused', fallback: key });

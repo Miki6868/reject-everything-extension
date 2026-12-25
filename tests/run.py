@@ -11,10 +11,14 @@ async def main():
         c=await p.chromium.launch_persistent_context(tempfile.mkdtemp(),channel='chromium',headless=True,
             args=[f'--disable-extensions-except={EXT}',f'--load-extension={EXT}'])
         sw=c.service_workers[0] if c.service_workers else await c.wait_for_event('serviceworker')
-        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18)]:
+        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18),('reload',9),('broken',8)]:
             pg=await c.new_page(); errs=[]
             pg.on('pageerror',lambda e:errs.append(str(e)))
             await pg.goto(f'http://127.0.0.1:8765/{name}.html'); t=time.time()
+            if name in ('reload','broken'):
+                words={'reload':'Rejection saved','broken':'Could not reject everything'}[name]
+                await pg.wait_for_function(f"document.documentElement.textContent.includes('{words}')",timeout=20000,polling=100)
+                print('NOTICE shown',name)
             if name in ('full','funding','onetrust'):
                 sel={'full':'#cmp','funding':'.fc-consent-root','onetrust':'#onetrust-consent-sdk'}[name]
                 await pg.wait_for_function(f"(e => e && getComputedStyle(e.closest('[data-re-veil]') || e).opacity === '0')(document.querySelector('{sel}'))",timeout=20000,polling=20)
@@ -32,6 +36,12 @@ async def main():
             if name=='onetrust':
                 print('onetrust:',await pg.evaluate('({saved:window.saved,objected,vendorOn,trail})'))
                 assert await pg.evaluate('window.saved && window.objected && !window.vendorOn')
+            if name not in ('innocent','wrapper'):
+                tid=(await sw.evaluate('chrome.tabs.query({active:true,lastFocusedWindow:true})'))[0]['id']
+                got=await sw.evaluate(f"chrome.storage.session.get('tab:{tid}')")
+                outcomes=[r['outcome'] for r in got.get(f'tab:{tid}',{}).get('reports',[])]
+                print('REPORT',name,outcomes)
+                assert outcomes, 'no report for '+name
             if name=='funding': assert await pg.evaluate('window.saved && !Object.values(S).some(o=>Object.values(o).some(Boolean))')
             if name=='full':
                 print('early reject-all used:',await pg.evaluate('!!window.trap'))

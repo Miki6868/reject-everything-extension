@@ -11,6 +11,10 @@ const OUTCOME = {
   unfinished: 'Failed to reject everything, check the banner yourself',
   'first-layer-only': 'Only a top-level reject was possible; legitimate interest not checked',
   'settings-not-opened': 'Pressed the settings button but the settings never appeared',
+  'saved-reloaded': 'Pressed save, then the page reloaded',
+  interrupted: 'The page changed before it finished',
+  'opened-elsewhere': 'Settings opened in another part of the page',
+  error: 'Stopped because of an error',
   'no-reject-path': 'No way to reject found, left untouched',
   'pay-or-consent': 'Looks like a pay-or-accept wall, left untouched'
 };
@@ -22,18 +26,24 @@ async function render() {
   const data = (await api.storage.session.get('tab:' + tab.id))['tab:' + tab.id];
   if (host) document.getElementById('title').textContent = host;
 
-  if (!data?.reports.length) {
+  const running = Object.values(data?.progress ?? {});
+  for (const p of running) {
+    line(`Working on the ${p.platform} banner...`);
+    if (p.clicked?.length) line('Pressed so far: ' + p.clicked.join(' > '), 'p', 'note');
+  }
+  if (!running.length && !data?.reports.length) {
     let page = null;
     try { page = await api.tabs.sendMessage(tab.id, { type: 'ping' }, { frameId: 0 }); } catch (e) {}
-    if (data?.working) line(`Working on the ${data.working} banner...`);
-    else if (!page) line('Not running on this page. Reload the page. If that does not help, allow this extension access to all websites.');
+    if (!page) line('Not running on this page. Reload the page. If that does not help, allow this extension access to all websites.');
+    else if (page.paused) line('Paused on this site. Nothing was touched.');
     else if (page.banner) line(`Banner seen (${page.banner}), no result yet.`);
-    else line('Running, but no consent banner recognised on this page.');
+    else line('Running, but no consent banner recognised on this page. Nothing was touched.');
   }
-  if (data?.error) line('Error: ' + data.error);
   for (const r of data?.reports ?? []) {
     line(r.platform, 'h2');
     line(OUTCOME[r.outcome] ?? r.outcome);
+    line('At ' + new Date(r.at).toLocaleTimeString(), 'p', 'note');
+    if (r.error) line('Error: ' + r.error);
     if (r.seconds !== undefined) line(`Took ${r.seconds} seconds`);
     line(`Consent switches turned off: ${r.consentOff}`);
     line(`Legitimate interest switched off / objected: ${r.legitimateOff + r.objectClicks}`);

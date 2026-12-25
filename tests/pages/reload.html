@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>reload on save</title><h1>page</h1><div id="slot"></div>
+<script>
+if (!sessionStorage.saved) {
+  slot.innerHTML='<div class="cookie-banner" role="dialog" style="position:fixed;inset:40px;background:#fff">We use cookies <button id="m">Manage options</button></div>';
+  m.onclick=()=>{m.parentElement.innerHTML='Cookie settings <label><input type="checkbox" checked>ads</label><button id="s">Save preferences</button>';
+    s.onclick=()=>{sessionStorage.saved=1;location.reload()}};
+}
+</script>

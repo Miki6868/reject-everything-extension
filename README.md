@@ -58,7 +58,7 @@ US sites (as seen from Ireland, where the banner may differ from the US one):
 
 ## Privacy
 Everything stays on your device. The extension sends nothing anywhere. It keeps only:
-- the current tab's report, until the page reloads or the browser closes
+- each tab's report, until the tab moves to another site, is closed, or the browser closes
 - the list of sites you paused, until you resume them
 
 ## Credits
