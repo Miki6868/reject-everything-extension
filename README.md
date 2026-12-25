@@ -29,6 +29,19 @@ Mainstream sites still to be tried in Firefox. Ticked means it worked.
 - [ ] speedtest.net
 - [ ] theguardian.com
 
+US sites (as seen from Ireland, where the banner may differ from the US one):
+
+- [ ] cnn.com
+- [ ] nytimes.com
+- [ ] washingtonpost.com
+- [ ] foxnews.com
+- [ ] nbcnews.com
+- [ ] usatoday.com
+- [ ] forbes.com
+- [ ] weather.com
+- [ ] espn.com
+- [ ] yahoo.com
+
 ## Install
 **Firefox (140+)**
 - Signed build: `about:addons` > gear icon > *Install Add-on From File* > pick the `.xpi`.
