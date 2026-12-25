@@ -62,6 +62,21 @@ async def main():
             if name=='iframe': print('frame result:',await pg.evaluate('window.res'))
             if name in ('innocent','wrapper'): print('checkbox still ticked:',await pg.evaluate('a.checked'))
         data=await sw.evaluate('chrome.storage.session.get(null)'); print(data)
+        later=await c.new_page(); await later.goto('http://127.0.0.1:8765/innocent.html'); await later.wait_for_timeout(3000)
+        tid=(await sw.evaluate('chrome.tabs.query({active:true,lastFocusedWindow:true})'))[0]['id']
+        badge=await sw.evaluate(f'chrome.action.getBadgeText({{tabId:{tid}}})')
+        view=await c.new_page()
+        await view.add_init_script(f"const q=chrome.tabs.query.bind(chrome.tabs);chrome.tabs.query=async()=>(await q({{}})).filter(t=>t.id==={tid})")
+        await view.goto(f"chrome-extension://{sw.url.split('/')[2]}/src/popup.html"); await view.wait_for_timeout(1500)
+        text=await view.inner_text('body')
+        print('HISTORY badge',repr(badge),'| shown:','Saved report from an earlier visit' in text,'| private reminder:','Off in private windows' in text)
+        assert badge in ('✓','!') and 'Saved report from an earlier visit' in text and 'Off in private windows' in text
+        await view.click('#forget'); await view.wait_for_timeout(1000)
+        text=await view.inner_text('body')
+        gone=await sw.evaluate("chrome.storage.local.get('site:127.0.0.1')")
+        print('FORGET removed:',gone=={},'| report hidden:','Saved report' not in text)
+        assert gone=={} and 'Saved report' not in text
+        await view.close()
         ext=sw.url.split('/')[2]; pop=await c.new_page()
         await pop.set_viewport_size({'width':344,'height':520})
         # popup asks for the active tab, so point it at the mock CMP tab for the screenshot

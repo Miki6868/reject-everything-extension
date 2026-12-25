@@ -51,6 +51,11 @@ US sites (as seen from Ireland, where the banner may differ from the US one):
 - For development: `about:debugging` > *This Firefox* > *Load Temporary Add-on* >
   `extension/manifest.json` (removed when Firefox restarts).
 
+Private windows are off until you allow them: `about:addons` > *Reject Everything* >
+*Run in Private Windows* > *Allow*. An extension cannot switch this on itself.
+
+A temporary add-on is removed when Firefox restarts, and its saved reports go with it.
+
 **Chrome, Edge, Brave:** extensions page > Developer mode > *Load unpacked* > `extension/`.
 
 ## Develop
@@ -58,9 +63,12 @@ US sites (as seen from Ireland, where the banner may differ from the US one):
 - Test: `pip install playwright && playwright install chromium && python tests/run.py`
 
 ## Privacy
-Everything stays on your device. The extension sends nothing anywhere. It keeps only:
-- each tab's report, until the tab moves to another site, is closed, or the browser closes
+Everything stays on your device. The extension sends nothing anywhere. It keeps:
+- the last report for each site it worked on (up to 500), so it shows on later
+  visits, until you press *Forget this site* or *Delete all saved reports*
 - the list of sites you paused, until you resume them
+
+From private windows, both are held in memory only and are gone when the browser closes.
 
 ## Credits
 Some banner names and selectors were informed by
