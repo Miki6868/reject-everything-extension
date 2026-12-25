@@ -12,6 +12,7 @@ const OUTCOME = {
   'first-layer-only': 'Only a top-level reject was possible; legitimate interest not checked',
   'settings-not-opened': 'Pressed the settings button but the settings never appeared',
   'saved-reloaded': 'Pressed save, then the page reloaded',
+  'save-unconfirmed': 'Pressed save, but could not confirm the banner closed',
   interrupted: 'The page changed before it finished',
   'opened-elsewhere': 'Settings opened in another part of the page',
   error: 'Stopped because of an error',
@@ -61,6 +62,10 @@ async function render() {
       line(`Purposes with consent: ${t.purposeConsent.join(', ') || 'none'}`);
       line(`Purposes on legitimate interest: ${t.purposeLegit.join(', ') || 'none'}`);
       line(`Vendors with consent: ${t.vendorConsent}`);
+      if (t.vendorConsent) {
+        line(`Warning: ${t.vendorConsent} vendors still have consent.` +
+          (t.purposeConsent.length ? '' : ' No purpose has consent, which limits what they can do with it.'));
+      }
       line(`Vendors on legitimate interest: ${t.vendorLegit}`);
       line('Some vendor entries can remain for purposes that have no off switch.', 'p', 'note');
     }

@@ -15,7 +15,7 @@ function addReport(data, report) {
 async function paint(tabId, data) {
   const results = data.reports.filter((r) => r.outcome !== 'opened-elsewhere');
   const last = results[results.length - 1];
-  const left = data.tcf ? data.tcf.purposeConsent.length + data.tcf.purposeLegit.length : 0;
+  const left = data.tcf ? data.tcf.purposeConsent.length + data.tcf.purposeLegit.length + data.tcf.vendorConsent : 0;
   let text = '';
   if (Object.keys(data.progress).length) text = '…';
   else if (last) text = left > 0 || !GOOD.includes(last.outcome) ? '!' : '✓';

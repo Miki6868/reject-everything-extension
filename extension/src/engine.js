@@ -197,7 +197,7 @@
       // Recorded before the press, so there is a report even if this page goes away.
       await opts.onProgress?.(report);
       el.click();
-      await settle(doc.documentElement, delay * 2);
+      await settle(dialog.root.closest(WRAPPERS) ?? dialog.root, delay * 2);
       return true;
     };
     // The dialog is often replaced between layers, so look it up again.
@@ -279,26 +279,36 @@
         done.add(h);
         h.click();
       }
-      await settle(doc.documentElement, delay);
+      await settle(view.closest(WRAPPERS) ?? view, delay);
       await switchOff(root() || view);
       view = root();
       if (!view) return;
       for (const box of deep(view, 'div, ul, section, tbody')) {
         if (box.scrollHeight <= box.clientHeight + 40 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
-        for (let y = 0; y < box.scrollHeight && Date.now() < deadline; y += Math.max(100, box.clientHeight * 0.8)) {
-          const seen = box.textContent;
-          box.scrollTop = y;
+        let scanned = null;
+        box.scrollTop = 0;
+        for (let step = 0; step < 500 && Date.now() < deadline; step++) {
+          if (box.textContent !== scanned) {
+            scanned = box.textContent;
+            await switchOff(root() || view);
+          }
+          if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) {
+            // At the bottom: give late rows up to a second before moving on.
+            for (let w = 0; w < 10 && box.textContent === scanned; w++) await sleep(100);
+            if (box.textContent === scanned) break;
+          }
+          box.scrollTop += Math.max(100, box.clientHeight * 0.8);
           await sleep(30);
-          // Only re-scan when scrolling actually brought in new rows.
-          if (box.textContent !== seen) await switchOff(root() || view);
         }
       }
+      for (const t of toggles(root() || view)) seenToggles.add(t);
     }
+    const seenToggles = new Set();
 
     // Layers 2 and 3: this view, then every legitimate-interest / vendor view.
     await processView();
     for (let i = 0; i < 12 && root() && Date.now() < deadline; i++) {
-      const unseen = (t) => t.length < 70 && SUBVIEW.test(t) && !BULK.test(t) && !SAVE.test(t) && !NEVER.test(t) && !opened.has(t);
+      const unseen = (t) => t.length < 70 && SUBVIEW.test(t) && !/filter|search|sort/i.test(t) && !BULK.test(t) && !SAVE.test(t) && !NEVER.test(t) && !opened.has(t);
       let link = find(root(), unseen);
       if (!link) {
         const back = find(root(), (t) => BACK.test(t));
@@ -324,7 +334,7 @@
 
     // Count what is left in the current view before saving.
     if (root()) {
-      for (const t of toggles(root())) {
+      for (const t of new Set([...seenToggles, ...toggles(root())])) {
         if (!isOn(t) || /^object/i.test(t.getAttribute('aria-label') || '')) continue;
         isLocked(t) ? report.lockedOn++ : report.stillOn++;
       }
@@ -346,6 +356,7 @@
         report.saved = true;
       } else if (save && !(report.stillOn && /^allow/i.test(label(save)))) {
         await click(save, true);
+        for (let i = 0; i < 30 && root(); i++) await sleep(100); // closing animations
         report.saved = !root();
       } else {
         report.saved = false;
@@ -353,7 +364,9 @@
     } else {
       report.saved = true; // a bulk button closed the dialog
     }
-    report.outcome = report.saved && !report.stillOn ? 'done' : 'unfinished';
+    // A run that hit the time limit may not have reached every row.
+    report.outcome = report.stillOn || Date.now() >= deadline ? 'unfinished'
+      : report.saved ? 'done' : 'save-unconfirmed';
     return report;
   }
 
