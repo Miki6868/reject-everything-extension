@@ -14,6 +14,7 @@
         purposeConsent: on(d.purpose.consents),
         purposeLegit: on(d.purpose.legitimateInterests),
         vendorConsent: on(d.vendor?.consents).length,
+        vendorIds: on(d.vendor?.consents).slice(0, 20),
         vendorLegit: on(d.vendor?.legitimateInterests).length
       };
       post();

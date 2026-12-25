@@ -63,6 +63,7 @@ async function render() {
       line(`Purposes on legitimate interest: ${t.purposeLegit.join(', ') || 'none'}`);
       line(`Vendors with consent: ${t.vendorConsent}`);
       if (t.vendorConsent) {
+        line(`Vendor IDs: ${(t.vendorIds ?? []).join(', ')}`);
         line(`Warning: ${t.vendorConsent} vendors still have consent.` +
           (t.purposeConsent.length ? '' : ' No purpose has consent, which limits what they can do with it.'));
       }

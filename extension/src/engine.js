@@ -113,7 +113,7 @@
   const find = (root, test) => buttons(root).find((b) => visible(b) && test(label(b)));
   const toggles = (root) => deep(root, 'input[type=checkbox], [role=switch], [role=checkbox]')
     // A native checkbox that also has a role must only be counted once (deep lists it once).
-    .filter((t) => shown(t) && !/select[- ]?all|search|filter/i.test(t.id + ' ' + (t.getAttribute('aria-label') || '')));
+    .filter((t) => shown(t) && !/\bselect[- _]?all\b/i.test(t.id + ' ' + (t.getAttribute('aria-label') || '')));
 
   const isOn = (t) => (t.tagName === 'INPUT' ? t.checked : t.getAttribute('aria-checked') === 'true');
   const isLocked = (t) => t.disabled || t.getAttribute('aria-disabled') === 'true';
@@ -250,7 +250,7 @@
       for (const t of toggles(view)) {
         if (done.has(t) || isLocked(t) || !isOn(t)) continue;
         // In an "Object" switch, ON means already objected.
-        if (/^object/i.test(t.getAttribute('aria-label') || '')) continue;
+        if (/^object\b/i.test(t.getAttribute('aria-label') || '')) continue;
         done.add(t);
         const legit = isLegit(t);
         t.click();
@@ -335,7 +335,7 @@
     // Count what is left in the current view before saving.
     if (root()) {
       for (const t of new Set([...seenToggles, ...toggles(root())])) {
-        if (!isOn(t) || /^object/i.test(t.getAttribute('aria-label') || '')) continue;
+        if (!isOn(t) || /^object\b/i.test(t.getAttribute('aria-label') || '')) continue;
         isLocked(t) ? report.lockedOn++ : report.stillOn++;
       }
       let save = find(root(), (t) => SAVE.test(t));

@@ -10,6 +10,8 @@
 </div>
 <script>
 setInterval(()=>{ads.textContent=Date.now()},40); // news pages never go quiet
+// names that look like controls to a careless filter
+const NAMES={3:'Example Research GmbH',17:'Sample Search Ltd',31:'Demo Filter Inc',44:'Objective Test Media'};
 window.accepted=false;window.saved=false;window.trail=[];const V={};for(let i=1;i<=60;i++)V[i]=true;
 const pc=document.getElementById('onetrust-pc-sdk');
 const foot='<button onclick="save()">Save Preferences</button>';
@@ -17,7 +19,7 @@ function main(){pc.innerHTML='<h2>About Your Privacy (cookies)</h2><button oncli
 function vendors(){window.trail.push('vendors');
  pc.innerHTML='<h2>Vendor list (cookies)</h2><button aria-label="Back" onclick="main()">Back</button><button onclick="window.trail.push(\'filter\')">Filter Vendors List</button><div id="list"></div>'+foot;
  const list=pc.querySelector('#list');let n=0,loading=false;
- const add=(k)=>{let h='';while(k--&&n<60){n++;h+=`<div class="row"><button aria-expanded="false">+</button>Vendor ${n}<input type="checkbox" data-v="${n}" ${V[n]?'checked':''}></div>`}list.insertAdjacentHTML('beforeend',h)};
+ const add=(k)=>{let h='';while(k--&&n<60){n++;h+=`<div class="row"><button aria-expanded="false">+</button>Vendor ${n}<input type="checkbox" aria-label="${NAMES[n]||'Vendor '+n}" data-v="${n}" ${V[n]?'checked':''}></div>`}list.insertAdjacentHTML('beforeend',h)};
  list.addEventListener('change',e=>{V[e.target.dataset.v]=e.target.checked});
  list.onscroll=()=>{if(!loading&&n<60&&list.scrollTop+list.clientHeight>list.scrollHeight-200){loading=true;setTimeout(()=>{add(5);loading=false},150)}};
  add(40)}
