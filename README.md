@@ -9,6 +9,8 @@ list, saves, and then shows what the site actually recorded (IAB TCF).
 2. Switches off consent and objects to legitimate interest, including vendor views.
 3. Saves. "Reject all" is used if there is no save button, or nothing to switch off.
 
+The banner is hidden while it works and comes back if it fails.
+
 It never presses Accept or Consent. If a site shows the banner again, it goes
 through it again.
 

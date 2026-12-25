@@ -59,7 +59,7 @@
       paused = !!reply?.paused;
     } catch (e) {}
     if (paused) return;
-    const schedule = () => { clearTimeout(timer); timer = setTimeout(attempt, 700); };
+    const schedule = () => { timer ??= setTimeout(() => { timer = null; attempt(); }, 200); };
     new MutationObserver(schedule).observe(document.documentElement,
       { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
     schedule();

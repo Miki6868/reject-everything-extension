@@ -34,6 +34,7 @@ async function render() {
   for (const r of data?.reports ?? []) {
     line(r.platform, 'h2');
     line(OUTCOME[r.outcome] ?? r.outcome);
+    if (r.seconds !== undefined) line(`Took ${r.seconds} seconds`);
     line(`Consent switches turned off: ${r.consentOff}`);
     line(`Legitimate interest switched off / objected: ${r.legitimateOff + r.objectClicks}`);
     if (r.clicked?.length) line('Pressed: ' + r.clicked.join(' > '), 'p', 'note');

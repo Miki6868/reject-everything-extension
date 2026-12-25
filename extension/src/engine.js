@@ -122,7 +122,59 @@
     return /legit|leg[-_]?int|\bli\b|object/i.test(hint);
   };
 
+  // Keep the banner out of sight while working. Opacity only: the buttons must
+  // still count as visible to the engine, and everything comes back on failure.
+  const WRAPPERS = '#onetrust-consent-sdk, #didomi-host, .qc-cmp2-container, .fc-consent-root, ' +
+    '#CybotCookiebotDialog, #CybotCookiebotDialogBodyUnderlay, #usercentrics-root';
+  function veil(doc) {
+    const style = doc.createElement('style');
+    style.textContent = `${WRAPPERS}, [data-re-veil] { opacity: 0 !important; pointer-events: none !important; }`;
+    const note = doc.createElement('div');
+    note.textContent = 'Rejecting consent…';
+    note.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;background:#15803d;' +
+      'color:#fff;font:13px system-ui,sans-serif;padding:6px 12px;border-radius:16px';
+    const marked = new Set();
+    return {
+      cover(el) {
+        if (!style.isConnected) {
+          doc.documentElement.appendChild(style);
+          if (doc.defaultView === doc.defaultView.top) doc.documentElement.appendChild(note);
+        }
+        if (el && !el.closest(WRAPPERS)) { el.setAttribute('data-re-veil', ''); marked.add(el); }
+      },
+      lift() {
+        style.remove();
+        note.remove();
+        marked.forEach((el) => el.removeAttribute('data-re-veil'));
+      }
+    };
+  }
+
+  // Wait for the page to react to a click and go quiet, instead of a fixed pause.
+  function settle(node, max) {
+    return new Promise((resolve) => {
+      let quiet;
+      const finish = () => { observer.disconnect(); clearTimeout(quiet); clearTimeout(limit); resolve(); };
+      const observer = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(finish, 100); });
+      observer.observe(node, { childList: true, subtree: true, attributes: true });
+      quiet = setTimeout(finish, 250); // nothing changed at all
+      const limit = setTimeout(finish, max);
+    });
+  }
+
   async function run(doc, opts = {}) {
+    const screen = veil(doc);
+    const started = Date.now();
+    try {
+      const report = await work(doc, opts, screen);
+      if (report) report.seconds = Math.round((Date.now() - started) / 100) / 10;
+      return report;
+    } finally {
+      screen.lift();
+    }
+  }
+
+  async function work(doc, opts, screen) {
     const delay = opts.delay ?? 450;
     const deadline = Date.now() + (opts.timeout ?? 90000);
     let dialog = findDialog(doc);
@@ -138,15 +190,16 @@
     const click = async (el) => {
       if (NEVER.test(label(el))) return false;
       done.add(el);
+      screen.cover(dialog.root);
       if (report.clicked.length < 20) report.clicked.push(label(el).slice(0, 40));
       el.click();
-      await sleep(delay);
+      await settle(doc.documentElement, delay * 2);
       return true;
     };
     // The dialog is often replaced between layers, so look it up again.
     const root = () => {
       const next = findDialog(doc);
-      if (next) dialog = next;
+      if (next && next.root !== dialog.root) { dialog = next; screen.cover(dialog.root); }
       return dialog.root.isConnected && visible(dialog.root) ? dialog.root : null;
     };
 
@@ -223,16 +276,18 @@
         done.add(h);
         h.click();
       }
-      await sleep(delay);
+      await settle(doc.documentElement, delay);
       await switchOff(root() || view);
       view = root();
       if (!view) return;
       for (const box of deep(view, 'div, ul, section, tbody')) {
         if (box.scrollHeight <= box.clientHeight + 40 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
         for (let y = 0; y < box.scrollHeight && Date.now() < deadline; y += Math.max(100, box.clientHeight * 0.8)) {
+          const seen = box.textContent;
           box.scrollTop = y;
-          await sleep(60);
-          await switchOff(root() || view);
+          await sleep(30);
+          // Only re-scan when scrolling actually brought in new rows.
+          if (box.textContent !== seen) await switchOff(root() || view);
         }
       }
     }

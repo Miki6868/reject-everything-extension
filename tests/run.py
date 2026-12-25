@@ -15,12 +15,18 @@ async def main():
             pg=await c.new_page(); errs=[]
             pg.on('pageerror',lambda e:errs.append(str(e)))
             await pg.goto(f'http://127.0.0.1:8765/{name}.html'); t=time.time()
+            if name in ('full','funding','onetrust'):
+                sel={'full':'#cmp','funding':'.fc-consent-root','onetrust':'#onetrust-consent-sdk'}[name]
+                await pg.wait_for_function(f"(e => e && getComputedStyle(e.closest('[data-re-veil]') || e).opacity === '0')(document.querySelector('{sel}'))",timeout=20000,polling=20)
+                await pg.wait_for_function('window.saved===true',timeout=60000,polling=50)
+                print('TIME',name,'%.1fs'%(time.time()-t))
             if name=='full':
                 await pg.wait_for_function('window.saved===true',timeout=wait*1000); print('saved after %.1fs'%(time.time()-t))
             await pg.wait_for_timeout(3000 if name=='full' else wait*1000)
             print(name,'accepted clicked:',await pg.evaluate('!!window.accepted'),'errors:',errs)
             assert not await pg.evaluate('!!window.accepted') and not errs, name
             if name=='full': assert not await pg.evaluate('!!window.trap') and not await pg.evaluate('Object.values(S).some(o=>Object.values(o).some(Boolean))')
+            if name=='paywall': assert await pg.evaluate("getComputedStyle(document.querySelector('.cookie-wall')).opacity")=='1'
             if name in ('innocent','wrapper'): assert await pg.evaluate('a.checked'), name
             if name=='iframe': assert await pg.evaluate('window.res')=={'objected':2,'consent':False}
             if name=='onetrust':
