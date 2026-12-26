@@ -13,6 +13,7 @@ const OUTCOME = {
   'settings-not-opened': 'Pressed the settings button but the settings never appeared',
   'saved-reloaded': 'Pressed save, then the page reloaded',
   'save-unconfirmed': 'Pressed save, but could not confirm the banner closed',
+  'no-save-button': 'Could not find a save button, so nothing was saved. Check the banner yourself',
   interrupted: 'The page changed before it finished',
   'opened-elsewhere': 'Settings opened in another part of the page',
   error: 'Stopped because of an error',
@@ -34,6 +35,9 @@ function showReport(r) {
   line(`Legitimate interest switched off / objected: ${r.legitimateOff + r.objectClicks}`);
   if (r.clicked?.length) line('Pressed: ' + r.clicked.join(' > '), 'p', 'note');
   if (r.viewsOpened.length) line('Views opened: ' + r.viewsOpened.join(', '));
+  if (r.outcome === 'done' && r.leftOff && !(r.consentOff + r.legitimateOff + r.objectClicks)) {
+    line(`Not a problem: nothing needed switching off, the ${r.leftOff} optional switches were already off.`, 'p', 'ok');
+  }
   if (r.lockedOn) {
     line(`Site offers no off switch: ${r.lockedOn}`);
     line('These are locked on by the site, often because it calls them strictly necessary. They cannot be refused in the banner.', 'p', 'note');

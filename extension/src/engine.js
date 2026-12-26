@@ -16,18 +16,36 @@
     ['Sourcepoint', '.message-container, .priv-manager-container, #priv-manager-content']
   ];
 
-  // English only. Button labels are matched whole, to avoid clicking the wrong thing.
-  const NEVER = /\b(accept|agree|allow all|enable all|consent to all|got it|i understand|ok(ay)?)\b|^(i )?consent$/i;
+  // English only. A label must be a known verb followed only by words from a short
+  // list, so wording can vary ("Confirm Options", "Save my cookie settings") while
+  // anything unexpected ("Confirm all") is left alone.
+  const NEVER = /\b(accept|agree|allow all|enable all|confirm all|select all|consent to all|got it|i understand|ok(ay)?)\b|^(i )?consent$/i;
+  const phrase = (verbs, words) => `(${verbs})( (${words}))*`;
   const BULK = /^(reject|refuse|decline|deny|disagree( to)?|object( to)?|turn off) all( (cookies|vendors|partners|purposes|legitimate interests?))?$/i;
-  const FIRST_REJECT = /^(reject|refuse|decline|deny)( all)?( (optional|non-essential))?( cookies)?$|^(disagree|do not consent|continue without (accepting|agreeing)|only (necessary|essential)( cookies)?|(necessary|essential)( cookies)? only|use (necessary|essential) cookies only)$/i;
-  const SETTINGS = /^(manage|more|customi[sz]e|cookie|privacy|show|view|change|set)( (my|your))?( (options|choices|settings|preferences|cookies|purposes|information))$|^(options|settings|preferences|manage|customi[sz]e|learn more|let me choose)$/i;
+  const ESSENTIAL = '(strictly )?(necessary|essential|required)( cookies)?';
+  const FIRST_REJECT = new RegExp('^(' + [
+    phrase('reject|refuse|decline|deny|disallow', 'all|optional|non[- ]?essential|unnecessary|additional|cookies|and|&|close|exit|continue'),
+    'disagree|do not consent|continue without (accepting|agreeing)',
+    `((allow|use|keep) )?only ${ESSENTIAL}( only)?`,
+    `((allow|use|keep) )?${ESSENTIAL} only`
+  ].join('|') + ')$', 'i');
+  const SETTINGS = new RegExp('^(' +
+    phrase('manage|more|customi[sz]e|cookies?|privacy|consent|show|view|change|set|edit|adjust|review', 'my|your|the|and|&|cookies?|privacy|consent') +
+    ' (options?|choices?|settings?|preferences?|cookies|purposes|information)' +
+    '|options|settings|preferences|manage|customi[sz]e|learn more|let me choose)$', 'i');
   const WEAK_SETTINGS = /^(learn more|more information|show (more )?information)$/i;
   // The "settings" button of common platforms, tried before any wording match.
   const DIRECT = '.fc-cta-manage-options, #onetrust-pc-btn-handler, #didomi-notice-learn-more-button, ' +
     '#CybotCookiebotDialogBodyLevelButtonCustomize, #CybotCookiebotDialogBodyButtonDetails, .sp_choice_type_12';
   const CLOSE = /^close$/i;
   const SUBVIEW = /legitimate interest|\bvendors?\b|\bpartners\b|third[- ]part/i;
-  const SAVE = /^(save|confirm)( (and|&) (exit|close|continue))?( (my|your))?( (choices?|settings|preferences|selection|and exit))?$|^allow selection$|^submit preferences$/i;
+  const SAVE = new RegExp('^(' + phrase('save|confirm|submit|apply|update',
+    'and|&|my|your|the|these|current|cookies?|consent|privacy|choices?|options?|settings?|preferences?|selections?|changes|exit|close|continue|proceed') +
+    '|allow selection)$', 'i');
+  // Standard buttons of common platforms, found whatever their label says.
+  const SAVE_DIRECT = '.save-preference-btn-handler, .fc-confirm-choices';
+  const REJECT_DIRECT = '.ot-pc-refuse-all-handler, #onetrust-reject-all-handler, ' +
+    '#CybotCookiebotDialogBodyButtonDecline, #didomi-notice-disagree-button';
   const ROW_OBJECT = /^(object|object to legitimate interests?|disagree|reject|off)$/i;
   const BACK = /^(back|go back|‹ ?back|← ?back)$/i;
   const PAYWALL = /(subscribe|pay)\b.{0,80}\b(without|reject|ad[- ]free)|reject.{0,40}\b(subscribe|pay)\b/i;
@@ -111,6 +129,10 @@
   }
 
   const find = (root, test) => buttons(root).find((b) => visible(b) && test(label(b)));
+  const direct = (root, selector) => deep(root, selector).find((b) => visible(b) && !NEVER.test(label(b)));
+  const saveButton = (root) => direct(root, SAVE_DIRECT) ?? find(root, (t) => SAVE.test(t));
+  const rejectButton = (root) => direct(root, REJECT_DIRECT)
+    ?? find(root, (t) => (BULK.test(t) && !/^object/i.test(t)) || FIRST_REJECT.test(t));
   const toggles = (root) => deep(root, 'input[type=checkbox], [role=switch], [role=checkbox]')
     // A native checkbox that also has a role must only be counted once (deep lists it once).
     .filter((t) => shown(t) && !/\bselect[- _]?all\b/i.test(t.id + ' ' + (t.getAttribute('aria-label') || '')));
@@ -182,7 +204,7 @@
 
     const report = {
       platform: dialog.name, bulkClicks: [], consentOff: 0, legitimateOff: 0,
-      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, saved: null, outcome: 'unfinished'
+      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, leftOff: 0, saved: null, outcome: 'unfinished'
     };
     const done = new WeakSet();
     const opened = new Set();
@@ -226,7 +248,7 @@
           return report;
         }
       } else {
-        const reject = find(dialog.root, (t) => FIRST_REJECT.test(t) || BULK.test(t));
+        const reject = rejectButton(dialog.root);
         if (reject) {
           report.bulkClicks.push(label(reject));
           report.outcome = 'first-layer-only';
@@ -335,21 +357,28 @@
     // Count what is left in the current view before saving.
     if (root()) {
       for (const t of new Set([...seenToggles, ...toggles(root())])) {
-        if (!isOn(t) || /^object\b/i.test(t.getAttribute('aria-label') || '')) continue;
+        if (/^object\b/i.test(t.getAttribute('aria-label') || '')) continue;
+        if (!isOn(t)) { if (!isLocked(t)) report.leftOff++; continue; }
         isLocked(t) ? report.lockedOn++ : report.stillOn++;
       }
-      let save = find(root(), (t) => SAVE.test(t));
+      let save = saveButton(root());
       if (!save) {
         const back = find(root(), (t) => BACK.test(t));
-        if (back) { await click(back); save = root() && find(root(), (t) => SAVE.test(t)); }
+        if (back) { await click(back); save = root() && saveButton(root()); }
       }
       // "Reject all" is kept for last: when there is no save button, or when there
       // was nothing to switch off one by one.
-      const rejectAll = find(root(), (t) => (BULK.test(t) && !/^object/i.test(t)) || FIRST_REJECT.test(t));
+      let rejectAll = rejectButton(root());
+      // No save button at all: the banner behind the settings may still offer a reject.
+      if (!save && !rejectAll) {
+        const around = dialog.root.closest(WRAPPERS);
+        if (around) rejectAll = rejectButton(around);
+      }
       if (rejectAll && (!save || !(report.consentOff + report.legitimateOff + report.objectClicks))) {
         report.bulkClicks.push(label(rejectAll));
         await click(rejectAll, true);
-        save = root() && find(root(), (t) => SAVE.test(t));
+        save = root() && saveButton(root());
+        for (let i = 0; i < 30 && root() && !save; i++) await sleep(100);
       }
       // "Allow selection" is only safe when nothing optional is still ticked.
       if (!root()) {
@@ -366,9 +395,10 @@
     }
     // A run that hit the time limit may not have reached every row.
     report.outcome = report.stillOn || Date.now() >= deadline ? 'unfinished'
-      : report.saved ? 'done' : 'save-unconfirmed';
+      : report.saved ? 'done' : report.saving ? 'save-unconfirmed' : 'no-save-button';
     return report;
   }
 
-  globalThis.RejectEngine = { run, findDialog };
+  const kinds = (t) => ({ never: NEVER.test(t), save: SAVE.test(t), reject: FIRST_REJECT.test(t) || BULK.test(t), settings: SETTINGS.test(t) });
+  globalThis.RejectEngine = { run, findDialog, kinds }; // kinds is for tests
 })();

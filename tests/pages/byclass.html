@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>OneTrust, everything off already</title>
+<style>#onetrust-banner-sdk{position:fixed;bottom:0;right:0;width:500px;background:#eee;padding:20px}
+#onetrust-pc-sdk{position:fixed;top:20px;left:100px;width:560px;background:#fff;z-index:2;display:none}</style>
+<div id="onetrust-consent-sdk">
+ <div id="onetrust-banner-sdk">We use cookies <button onclick="window.accepted=true">Accept All</button>
+  <button onclick="window.trail.push('banner-reject');done()">Reject All</button>
+  <button id="onetrust-pc-btn-handler" onclick="pc.style.display='block'">Manage Cookies</button></div>
+ <div id="onetrust-pc-sdk" role="dialog"><h2>Cookie settings</h2><button aria-label="Close">x</button>
+  <label><input type="checkbox" disabled checked>Strictly necessary</label>
+  <label><input type="checkbox">Functional Cookies</label><label><input type="checkbox">Targeting Cookies</label>
+  <button class="save-preference-btn-handler" onclick="done()">Zapisz</button></div>
+</div>
+<script>
+window.trail=[];window.accepted=false;window.saved=false;
+const pc=document.getElementById('onetrust-pc-sdk');
+function done(){window.saved=true;document.getElementById('onetrust-consent-sdk').remove()}
+</script>

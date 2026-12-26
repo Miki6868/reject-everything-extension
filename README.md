@@ -18,7 +18,8 @@ through it again.
 - Worked on cnn.com (OneTrust) in Firefox 162: saved, no purpose left on.
   Three vendor flags stay set there, and the cause is not known yet.
 - Automated tests run against mock pages, in Chromium only.
-- Button labels are English only. Pay-or-accept walls are left alone.
+- Button labels are English only, apart from the standard buttons of some platforms.
+  Pay-or-accept walls are left alone.
 - A zero in the report covers TCF purposes and vendors only.
 - Leftover vendor flags are not a problem while no purpose is on: a vendor needs both.
 
@@ -60,7 +61,8 @@ A temporary add-on is removed when Firefox restarts.
 
 ## Develop
 - Pack for signing: `cd extension && zip -r ../reject-everything.zip .`
-- Test: `pip install playwright && playwright install chromium && python tests/run.py`
+- Test: `pip install playwright && playwright install chromium && python tests/run.py`,
+  and `node tests/labels.js` for button wording.
 
 ## Privacy
 Everything stays on your device. The extension sends nothing anywhere. It keeps:
