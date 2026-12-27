@@ -11,7 +11,7 @@ async def main():
         c=await p.chromium.launch_persistent_context(tempfile.mkdtemp(),channel='chromium',headless=True,
             args=[f'--disable-extensions-except={EXT}',f'--load-extension={EXT}'])
         sw=c.service_workers[0] if c.service_workers else await c.wait_for_event('serviceworker')
-        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18),('reload',9),('broken',8),('bigvendors',20),('confirm',6),('byclass',6),('behind',9),('nosave',9)]:
+        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18),('reload',9),('broken',8),('bigvendors',20),('confirm',6),('byclass',6),('behind',9),('nosave',9),('folded',20)]:
             pg=await c.new_page(); errs=[]
             pg.on('pageerror',lambda e:errs.append(str(e)))
             await pg.goto(f'http://127.0.0.1:8765/{name}.html'); t=time.time()
@@ -60,6 +60,11 @@ async def main():
                 print('SAVE',name,'saved:',saved,'| outcome:',last['outcome'],'| already off:',last.get('leftOff'),'| trail:',trail)
                 if name=='nosave': assert not saved and last['outcome']=='no-save-button'
                 else: assert saved and last['outcome']=='done' and last['leftOff']==2 and trail==(['banner-reject'] if name=='behind' else [])
+            if name=='folded':
+                left=await pg.evaluate('Object.values(V).filter(Boolean).length')
+                views=got[f'tab:{tid}']['reports'][-1].get('views')
+                print('FOLDED vendors left on:',left,'| views:',views)
+                assert left==0 and sum(v['seen'] for v in views)==40 and sum(v['on'] for v in views)==40
             if name=='funding': assert await pg.evaluate('window.saved && !Object.values(S).some(o=>Object.values(o).some(Boolean))')
             if name=='full':
                 print('early reject-all used:',await pg.evaluate('!!window.trap'))

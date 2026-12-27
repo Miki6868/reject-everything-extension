@@ -33,6 +33,12 @@ function showReport(r) {
   if (r.seconds !== undefined) line(`Took ${r.seconds} seconds`);
   line(`Consent switches turned off: ${r.consentOff}`);
   line(`Legitimate interest switched off / objected: ${r.legitimateOff + r.objectClicks}`);
+  if (r.views?.length) {
+    const sum = (k) => r.views.reduce((n, v) => n + v[k], 0);
+    line(`All switches seen: ${sum('seen')} (${sum('on')} were on, ${sum('off')} already off, ${sum('locked')} locked)`);
+    for (const v of r.views) line(`${v.name}: ${v.seen} switches, ${v.on} were on`, 'p', 'note');
+  }
+  if (r.hidden) line(`Hidden switches it did not touch: ${r.hidden}`);
   if (r.clicked?.length) line('Pressed: ' + r.clicked.join(' > '), 'p', 'note');
   if (r.viewsOpened.length) line('Views opened: ' + r.viewsOpened.join(', '));
   if (r.outcome === 'done' && r.leftOff && !(r.consentOff + r.legitimateOff + r.objectClicks)) {

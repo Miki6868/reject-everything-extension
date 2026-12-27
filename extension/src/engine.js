@@ -133,7 +133,8 @@
   const saveButton = (root) => direct(root, SAVE_DIRECT) ?? find(root, (t) => SAVE.test(t));
   const rejectButton = (root) => direct(root, REJECT_DIRECT)
     ?? find(root, (t) => (BULK.test(t) && !/^object/i.test(t)) || FIRST_REJECT.test(t));
-  const toggles = (root) => deep(root, 'input[type=checkbox], [role=switch], [role=checkbox]')
+  const SWITCHES = 'input[type=checkbox], [role=switch], [role=checkbox]';
+  const toggles = (root) => deep(root, SWITCHES)
     // A native checkbox that also has a role must only be counted once (deep lists it once).
     .filter((t) => shown(t) && !/\bselect[- _]?all\b/i.test(t.id + ' ' + (t.getAttribute('aria-label') || '')));
 
@@ -204,7 +205,7 @@
 
     const report = {
       platform: dialog.name, bulkClicks: [], consentOff: 0, legitimateOff: 0,
-      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, leftOff: 0, saved: null, outcome: 'unfinished'
+      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, leftOff: 0, hidden: 0, views: [], saved: null, outcome: 'unfinished'
     };
     const done = new WeakSet();
     const opened = new Set();
@@ -260,7 +261,38 @@
       }
     }
 
+    // Open collapsed rows and sections, including ones that have only just loaded.
+    async function expand(view) {
+      let any = false;
+      for (const h of deep(view, '[aria-expanded=false]')) {
+        if (done.has(h) || h.tagName === 'A' || NEVER.test(label(h)) || /filter|sort|search/i.test(label(h)) || !visible(h)) continue;
+        done.add(h);
+        h.click();
+        any = true;
+      }
+      if (any) await settle(view.closest(WRAPPERS) ?? view, delay);
+    }
+
+    // Every switch is counted once, as it was when first seen.
+    const met = new Set();
+    let viewName = 'Settings screen';
+    function count(view) {
+      for (const t of toggles(view)) {
+        if (met.has(t)) continue;
+        met.add(t);
+        let row = report.views.find((v) => v.name === viewName);
+        if (!row) report.views.push(row = { name: viewName, seen: 0, on: 0, off: 0, locked: 0 });
+        row.seen++;
+        if (isLocked(t)) row.locked++;
+        else if (isOn(t) && !/^object\b/i.test(t.getAttribute('aria-label') || '')) row.on++;
+        else row.off++;
+      }
+    }
+
     async function switchOff(view) {
+      await expand(view);
+      view = root() || view;
+      count(view);
       for (const b of buttons(view)) {
         if (Date.now() > deadline) return;
         if (!done.has(b) && visible(b) && BULK.test(label(b)) && /^object/i.test(label(b))) {
@@ -296,11 +328,7 @@
     async function processView() {
       let view = root();
       if (!view) return;
-      for (const h of deep(view, '[aria-expanded=false]')) {
-        if (done.has(h) || h.tagName === 'A' || NEVER.test(label(h)) || !visible(h)) continue;
-        done.add(h);
-        h.click();
-      }
+      await expand(view);
       await settle(view.closest(WRAPPERS) ?? view, delay);
       await switchOff(root() || view);
       view = root();
@@ -323,24 +351,25 @@
           await sleep(30);
         }
       }
-      for (const t of toggles(root() || view)) seenToggles.add(t);
     }
-    const seenToggles = new Set();
 
     // Layers 2 and 3: this view, then every legitimate-interest / vendor view.
     await processView();
     for (let i = 0; i < 12 && root() && Date.now() < deadline; i++) {
       const unseen = (t) => t.length < 70 && SUBVIEW.test(t) && !/filter|search|sort/i.test(t) && !BULK.test(t) && !SAVE.test(t) && !NEVER.test(t) && !opened.has(t);
-      let link = find(root(), unseen);
+      // A row header that was just opened is not a link to another view.
+      const next = () => buttons(root()).find((b) => !done.has(b) && visible(b) && unseen(label(b)));
+      let link = next();
       if (!link) {
         const back = find(root(), (t) => BACK.test(t));
         if (!back || done.has(back)) break;
         await click(back);
-        link = root() && find(root(), unseen);
+        link = root() && next();
         if (!link) break;
       }
       opened.add(label(link));
       report.viewsOpened.push(label(link));
+      viewName = label(link).slice(0, 40);
       const toggleCount = () => (root() ? toggles(root()).length : 0);
       const closers = () => (root() ? buttons(root()).filter((b) => visible(b) && CLOSE.test(label(b))) : []);
       const before = { toggles: toggleCount(), closers: closers() };
@@ -356,7 +385,9 @@
 
     // Count what is left in the current view before saving.
     if (root()) {
-      for (const t of new Set([...seenToggles, ...toggles(root())])) {
+      count(root());
+      report.hidden = deep(dialog.root, SWITCHES).filter((t) => !met.has(t)).length;
+      for (const t of new Set([...met, ...toggles(root())])) {
         if (/^object\b/i.test(t.getAttribute('aria-label') || '')) continue;
         if (!isOn(t)) { if (!isLocked(t)) report.leftOff++; continue; }
         isLocked(t) ? report.lockedOn++ : report.stillOn++;

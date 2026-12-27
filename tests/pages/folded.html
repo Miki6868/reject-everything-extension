@@ -1,0 +1,22 @@
+<!DOCTYPE html><meta charset="utf-8"><title>folded vendor rows</title>
+<style>#onetrust-pc-sdk{position:fixed;top:20px;left:100px;width:560px;background:#fff;display:none}
+#list{height:200px;overflow:auto}.body{display:none}.row button[aria-expanded=true]+.body{display:block}</style>
+<div id="onetrust-consent-sdk">
+ <div id="onetrust-banner-sdk">We use cookies <button onclick="window.accepted=true">Accept All</button>
+  <button id="onetrust-pc-btn-handler" onclick="pc.style.display='block';main()">Show Purposes</button></div>
+ <div id="onetrust-pc-sdk" role="dialog"></div>
+</div>
+<script>
+window.accepted=false;window.saved=false;
+const V={};for(let i=1;i<=40;i++)V[i]=true;
+const pc=document.getElementById('onetrust-pc-sdk');
+function main(){pc.innerHTML='<h2>Cookies</h2><button onclick="vendors()">List of IAB Vendors</button><button onclick="done()">Confirm My Choices</button>'}
+function vendors(){pc.innerHTML='<button aria-label="Back" onclick="main()">Back</button><div id="list"></div>';
+ const list=document.getElementById('list');let n=0;
+ const more=()=>{for(let k=0;k<8&&n<40;k++){n++;const d=document.createElement('div');d.className='row';d.style.height='40px';
+   d.innerHTML=`<button aria-expanded="false">Company ${n}</button><div class="body"><label><input type="checkbox" class="leg-int" checked>Legitimate interest</label></div>`;
+   const i=n;d.querySelector('button').onclick=e=>e.target.setAttribute('aria-expanded',e.target.getAttribute('aria-expanded')!=='true');
+   const box=d.querySelector('input');box.checked=V[i];box.onchange=()=>V[i]=box.checked;list.appendChild(d)}};
+ more();list.onscroll=()=>{if(list.scrollTop+list.clientHeight>=list.scrollHeight-60)setTimeout(more,150)}}
+function done(){window.saved=true;document.getElementById('onetrust-consent-sdk').remove()}
+</script>
