@@ -52,6 +52,8 @@ async def main():
                 await view.add_init_script(f"const q=chrome.tabs.query.bind(chrome.tabs);chrome.tabs.query=async()=>(await q({{}})).filter(t=>t.id==={tid})")
                 await view.goto(f"chrome-extension://{sw.url.split('/')[2]}/src/popup.html"); await view.wait_for_timeout(1500)
                 text=await view.inner_text('body'); await view.close()
+                print('ALWAYS listed:',all(x in text for x in ('no switch to refuse them (2)','Strictly Necessary Cookies','Link different devices')))
+                assert 'no switch to refuse them (2)' in text and 'Link different devices' in text
                 print('LEGEND badge',repr(badge),'| note shown:','Not a problem' in text,'| legend:','Legend' in text)
                 assert badge=='✓' and 'Not a problem' in text and '46, 278, 315' in text and 'Legend' in text
             if name in ('confirm','byclass','behind','nosave'):

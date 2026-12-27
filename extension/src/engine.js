@@ -249,7 +249,7 @@
 
     const report = {
       platform: dialog.name, bulkClicks: [], consentOff: 0, legitimateOff: 0,
-      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, leftOff: 0, hidden: 0, views: [], saved: null, outcome: 'unfinished'
+      objectClicks: 0, viewsOpened: [], clicked: [], lockedOn: 0, stillOn: 0, leftOff: 0, hidden: 0, views: [], always: [], saved: null, outcome: 'unfinished'
     };
     const done = new WeakSet();
     const opened = new Set();
@@ -320,7 +320,20 @@
     // Every switch is counted once, as it was when first seen.
     const met = new Set();
     let viewName = 'Settings screen';
+    // Rows marked "Always active" have no switch at all: list them by name.
+    function noteAlwaysOn(view) {
+      for (const el of deep(view, 'div, span, p, strong, em, label')) {
+        if (el.children.length || !/^always (active|enabled|on)$/i.test(clean(el.textContent))) continue;
+        let box = el.parentElement, name = '';
+        for (let up = 0; up < 3 && box && !name; up++, box = box.parentElement) {
+          name = clean(box.querySelector('h2, h3, h4, h5, [role=heading]')?.textContent).slice(0, 80);
+        }
+        if (name && !report.always.includes(name) && report.always.length < 30) report.always.push(name);
+      }
+    }
+
     function count(view) {
+      if (viewName === 'Settings screen') noteAlwaysOn(view);
       for (const t of toggles(view)) {
         if (met.has(t)) continue;
         met.add(t);

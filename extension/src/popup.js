@@ -42,6 +42,12 @@ function showReport(r) {
     }
   }
   if (r.hidden) line(`Hidden switches it did not touch: ${r.hidden}`);
+  if (r.always?.length) {
+    line(`Always active, with no switch to refuse them (${r.always.length}):`);
+    for (const name of r.always) line('• ' + name, 'p', 'note');
+    line('The banner gives no way to turn these off. Under the IAB ad framework, "special purposes" such as security cannot be objected to, ' +
+      'and "features" such as linking devices are only allowed as tools for purposes you do get a choice on.', 'p', 'note');
+  }
   if (r.clicked?.length) line('Pressed: ' + r.clicked.join(' > '), 'p', 'note');
   if (r.viewsOpened.length) line('Views opened: ' + r.viewsOpened.join(', '));
   if (r.outcome === 'done' && r.leftOff && !(r.consentOff + r.legitimateOff + r.objectClicks)) {

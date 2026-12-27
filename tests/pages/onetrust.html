@@ -14,6 +14,8 @@ window.__tcfapi=(c,v,f)=>f({eventStatus:window.saved?'useractioncomplete':'tcloa
 window.trail=[];window.accepted=false;window.saved=false;window.objected=false;window.vendorOn=true;
 const pc=document.getElementById('onetrust-pc-sdk');
 const main=()=>{pc.innerHTML=`<h2>About Your Privacy (cookies)</h2><button onclick="window.accepted=true">Allow All</button>
+ <div><div><h4>Strictly Necessary Cookies</h4><div class="ot-always-active">Always Active</div></div></div>
+ <div><h4>Link different devices</h4><span>Always Active</span></div>
  <button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true')">+</button>
  <label><input type="checkbox" class="category-switch-handler">Store information</label>
  <button class="ot-obj-leg-btn-handler" onclick="window.objected=true;this.textContent='Remove Objection'">Object to Legitimate Interests</button>
