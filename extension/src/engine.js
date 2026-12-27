@@ -185,6 +185,50 @@
     });
   }
 
+  // The page structure around the switches, to work out why a list was missed.
+  // Only the site's banner: no form values, no link addresses, long text cut.
+  function outline(dialog) {
+    const desc = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+      [...el.classList].slice(0, 4).map((c) => '.' + c).join('');
+    const sample = (el) => {
+      const copy = el.cloneNode(true);
+      for (const n of [copy, ...copy.querySelectorAll('*')]) {
+        for (const a of ['href', 'src', 'value', 'style']) n.removeAttribute(a);
+        for (const c of n.childNodes) if (c.nodeType === 3 && c.data.length > 30) c.data = c.data.slice(0, 30) + '…';
+      }
+      return copy.outerHTML.replace(/\s+/g, ' ').slice(0, 900);
+    };
+    const switches = {};
+    for (const t of deep(dialog, SWITCHES)) {
+      const key = `${desc(t)} ${shown(t) ? 'shown' : 'hidden'} ${isOn(t) ? 'on' : 'off'}`.replace(/#[^.\s]*\d[^.\s]*/, '');
+      switches[key] = (switches[key] ?? 0) + 1;
+    }
+    const scrollers = deep(dialog, 'div, ul, section, tbody')
+      .filter((b) => b.scrollHeight > b.clientHeight + 40)
+      .slice(0, 8).map((b) => `${desc(b)} ${b.scrollHeight}/${b.clientHeight} ${getComputedStyle(b).overflowY}`);
+    const lists = deep(dialog, 'ul, ol, tbody').filter((l) => l.children.length > 3)
+      .sort((a, b) => b.children.length - a.children.length);
+    return JSON.stringify({
+      switches: Object.entries(switches).slice(0, 20), scrollers,
+      lists: lists.slice(0, 5).map((l) => `${desc(l)} ${l.children.length}`),
+      rows: lists.length ? [...lists[0].children].slice(0, 2).map(sample) : []
+    });
+  }
+
+  // Lists are often fetched after their view opens: wait until it stops growing.
+  async function loaded(view, deadline) {
+    let last = '', still = 0;
+    for (let i = 0; i < 120 && Date.now() < deadline; i++) {
+      const el = view();
+      if (!el) return;
+      const now = el.textContent.length + ':' + deep(el, SWITCHES).length;
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (i >= 30 && still >= 15) return; // at least 3s, then 1.5s unchanged
+      await sleep(100);
+    }
+  }
+
   async function run(doc, opts = {}) {
     const screen = veil(doc);
     const started = Date.now();
@@ -374,6 +418,7 @@
       const closers = () => (root() ? buttons(root()).filter((b) => visible(b) && CLOSE.test(label(b))) : []);
       const before = { toggles: toggleCount(), closers: closers() };
       await click(link);
+      await loaded(root, deadline);
       // An information-only pop-up (a plain list of names): close it again.
       const closer = closers().find((b) => !before.closers.includes(b));
       if (closer && toggleCount() <= before.toggles) {
@@ -381,6 +426,7 @@
         continue;
       }
       await processView();
+      if (root()) report.details = outline(root());
     }
 
     // Count what is left in the current view before saving.

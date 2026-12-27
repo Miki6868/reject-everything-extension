@@ -21,12 +21,12 @@ const OUTCOME = {
   'pay-or-consent': 'Looks like a pay-or-accept wall, left untouched'
 };
 
-let tab, host = '';
+let tab, host = '', details = '';
 
 const historyIn = () => (tab.incognito ? api.storage.session : api.storage.local); // for the pause list
 
 function showReport(r) {
-  line(r.platform, 'h2');
+  line(r.platform + (r.where ? ` (in a frame: ${r.where})` : ''), 'h2');
   line(OUTCOME[r.outcome] ?? r.outcome);
   line('At ' + new Date(r.at).toLocaleString(), 'p', 'note');
   if (r.error) line('Error: ' + r.error);
@@ -99,6 +99,8 @@ async function render() {
     line('Off in private windows. Only you can turn that on: ' + where, 'p', 'warn');
   }
   line('Version ' + api.runtime.getManifest().version, 'p', 'note');
+  details = [...(data?.reports ?? [])].reverse().find((r) => r.details)?.details ?? '';
+  document.getElementById('copy').hidden = !details;
 }
 
 (async () => {
@@ -107,6 +109,12 @@ async function render() {
   // Redraw while the popup is open, one redraw at a time.
   let chain = render();
   api.storage.onChanged.addListener(() => { chain = chain.then(render); });
+
+  const copy = document.getElementById('copy');
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(`${host} ${api.runtime.getManifest().version} ${details}`);
+    copy.textContent = 'Copied';
+  };
 
   const button = document.getElementById('pause');
   if (!host) { button.hidden = true; return; }

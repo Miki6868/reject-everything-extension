@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><title>vendor list arrives late</title>
+<style>#onetrust-pc-sdk{position:fixed;top:20px;left:100px;width:560px;background:#fff;display:none}
+#list{height:200px;overflow:auto}.filter{opacity:0}</style>
+<div id="onetrust-consent-sdk">
+ <div id="onetrust-banner-sdk">We use cookies <button onclick="window.accepted=true">Accept All</button>
+  <button id="onetrust-pc-btn-handler" onclick="pc.style.display='block';main()">Show Purposes</button></div>
+ <div id="onetrust-pc-sdk" role="dialog"></div>
+</div>
+<script>
+window.accepted=false;window.saved=false;
+const V={};for(let i=1;i<=30;i++)V[i]=true;
+const pc=document.getElementById('onetrust-pc-sdk');
+function main(){pc.innerHTML='<h2>Cookies</h2><button onclick="vendors()">List of IAB Vendors</button><button onclick="done()">Confirm My Choices</button>'}
+function vendors(){pc.innerHTML='<button aria-label="Back" onclick="main()">Back</button><div class="filter"></div><ul id="list"></ul><button onclick="done()">Confirm My Choices</button>';
+ for(let p=0;p<11;p++)pc.querySelector('.filter').insertAdjacentHTML('beforeend','<input type="checkbox">');
+ setTimeout(()=>{const list=document.getElementById('list');if(!list)return;
+  for(let i=1;i<=30;i++){const li=document.createElement('li');li.className='vendor-row';
+   li.innerHTML=`<h3>Company ${i}</h3><label><input type="checkbox" class="vendor-consent" checked>Consent</label>`;
+   const box=li.querySelector('input');box.checked=V[i];box.onchange=()=>V[i]=box.checked;list.appendChild(li)}},2500)}
+function done(){window.saved=true;document.getElementById('onetrust-consent-sdk').remove()}
+</script>

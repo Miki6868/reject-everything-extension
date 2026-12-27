@@ -42,6 +42,10 @@
   async function attempt() {
     const found = busy || runs >= 3 ? null : globalThis.RejectEngine.findDialog(document);
     if (!found || handled.has(found.root)) return;
+    // Another copy of this script may be in the same page: only one works at a time.
+    const lock = 'data-re-running';
+    if (Date.now() - Number(document.documentElement.getAttribute(lock)) < 100000) return;
+    document.documentElement.setAttribute(lock, Date.now());
     handled.add(found.root);
     busy = true;
     try {
@@ -55,6 +59,7 @@
       const after = globalThis.RejectEngine.findDialog(document);
       if (after) handled.add(after.root);
       if (report) {
+        report.where = isTop ? '' : location.hostname || 'a blank frame';
         runs++;
         send({ type: 'report', report });
         window.postMessage({ __rejectEverythingAsk: true }, '*');
@@ -62,6 +67,7 @@
     } catch (e) {
       send({ type: 'error', platform: found.name, message: String(e && e.message || e).slice(0, 200) });
     } finally {
+      document.documentElement.removeAttribute(lock);
       busy = false;
     }
   }
