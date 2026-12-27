@@ -11,7 +11,7 @@ async def main():
         c=await p.chromium.launch_persistent_context(tempfile.mkdtemp(),channel='chromium',headless=True,
             args=[f'--disable-extensions-except={EXT}',f'--load-extension={EXT}'])
         sw=c.service_workers[0] if c.service_workers else await c.wait_for_event('serviceworker')
-        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18),('reload',9),('broken',8),('bigvendors',20),('confirm',6),('byclass',6),('behind',9),('nosave',9),('folded',20),('latelist',22)]:
+        for name,wait in [('full',60),('paywall',8),('innocent',8),('wrapper',8),('iframe',12),('funding',15),('onetrust',18),('reload',9),('broken',8),('bigvendors',20),('confirm',6),('byclass',6),('behind',9),('nosave',9),('folded',20),('latelist',22),('tall',40)]:
             pg=await c.new_page(); errs=[]
             pg.on('pageerror',lambda e:errs.append(str(e)))
             await pg.goto(f'http://127.0.0.1:8765/{name}.html'); t=time.time()
@@ -70,6 +70,11 @@ async def main():
                 reports=got[f'tab:{tid}']['reports']
                 print('LATE vendors left on:',left,'| reports:',len(reports),'| views:',reports[-1].get('views'))
                 assert left==0 and len(reports)==1 and 'Company 1' in reports[-1]['details']
+            if name=='tall':
+                left=await pg.evaluate('Object.values(V).filter(Boolean).length')
+                last=got[f'tab:{tid}']['reports'][-1]
+                print('TALL vendors left on:',left,'| outcome:',last['outcome'],'| views:',last.get('views'))
+                assert left==0 and last['views'][-1]['last']=='Company 33'
             if name=='funding': assert await pg.evaluate('window.saved && !Object.values(S).some(o=>Object.values(o).some(Boolean))')
             if name=='full':
                 print('early reject-all used:',await pg.evaluate('!!window.trap'))

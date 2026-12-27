@@ -327,6 +327,9 @@
         let row = report.views.find((v) => v.name === viewName);
         if (!row) report.views.push(row = { name: viewName, seen: 0, on: 0, off: 0, locked: 0 });
         row.seen++;
+        // The last row reached, to compare with the bottom of the list.
+        const name = t.closest('li')?.querySelector('h2, h3, h4, h5, label, button')?.textContent || t.getAttribute('aria-label');
+        if (name && !t.closest('[id*=fltr], [class*=fltr]')) row.last = clean(name).slice(0, 40);
         if (isLocked(t)) row.locked++;
         else if (isOn(t) && !/^object\b/i.test(t.getAttribute('aria-label') || '')) row.on++;
         else row.off++;
@@ -393,6 +396,15 @@
           }
           box.scrollTop += Math.max(100, box.clientHeight * 0.8);
           await sleep(30);
+        }
+        // A very tall list can use up the steps above. Jump to the bottom until
+        // nothing more loads, so the last batches are not left behind.
+        for (let n = 0; n < 200 && Date.now() < deadline; n++) {
+          box.scrollTop = box.scrollHeight;
+          for (let w = 0; w < 10 && box.textContent === scanned; w++) await sleep(100);
+          if (box.textContent === scanned) break;
+          scanned = box.textContent;
+          await switchOff(root() || view);
         }
       }
     }

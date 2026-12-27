@@ -36,7 +36,10 @@ function showReport(r) {
   if (r.views?.length) {
     const sum = (k) => r.views.reduce((n, v) => n + v[k], 0);
     line(`All switches seen: ${sum('seen')} (${sum('on')} were on, ${sum('off')} already off, ${sum('locked')} locked)`);
-    for (const v of r.views) line(`${v.name}: ${v.seen} switches, ${v.on} were on`, 'p', 'note');
+    for (const v of r.views) {
+      const last = v.name !== 'Settings screen' && v.last ? `, last one reached: ${v.last}` : '';
+      line(`${v.name}: ${v.seen} switches, ${v.on} were on${last}`, 'p', 'note');
+    }
   }
   if (r.hidden) line(`Hidden switches it did not touch: ${r.hidden}`);
   if (r.clicked?.length) line('Pressed: ' + r.clicked.join(' > '), 'p', 'note');
@@ -99,7 +102,8 @@ async function render() {
     line('Off in private windows. Only you can turn that on: ' + where, 'p', 'warn');
   }
   line('Version ' + api.runtime.getManifest().version, 'p', 'note');
-  details = [...(data?.reports ?? [])].reverse().find((r) => r.details)?.details ?? '';
+  const withDetails = [...(data?.reports ?? [])].reverse().filter((r) => r.details);
+  details = (withDetails.find((r) => !r.where) ?? withDetails[0])?.details ?? ''; // the page's own first
   document.getElementById('copy').hidden = !details;
 }
 
